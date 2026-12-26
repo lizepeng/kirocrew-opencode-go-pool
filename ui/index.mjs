@@ -1,0 +1,409 @@
+/**
+ * OpenCode Go Keys — the Kiro Crew app page.
+ *
+ * A hand-written ES module (no build step): the dashboard import map supplies
+ * `react`, and this default export is the page component the AppHost mounts.
+ * Everything the page shows comes from this app's own routes under
+ * `/api/apps/opencode-go-keys`.
+ *
+ * One question drives the layout: which key has room left, and switching to it
+ * costs nothing. So the top card names the key Claude Code is actually spending
+ * on the top card, and every key is a single table-like row
+ * — fixed name column, masked secret, badges, three window chips — that the
+ * whole row switches, with the name itself editable in place.
+ */
+import * as React from 'react'
+import {
+  h, call, paceOf, paceLabel, toneOf, fmtStamp, clamp, POLL_MS,
+} from './shared.mjs'
+
+// ── styling ─────────────────────────────────────────────────────────────────
+const CSS = `
+.ockg-page{box-sizing:border-box;display:flex;flex-direction:column;gap:10px;width:100%;max-width:720px;padding:18px 20px 28px;margin:0 auto;color:var(--dsw-alias-label-primary,inherit);font-family:inherit}
+.ockg-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ockg-title{font-size:16px;line-height:22px;font-weight:600;margin:0}
+.ockg-hint{margin:0;font-size:11px;line-height:16px;opacity:.6}
+.ockg-links{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11px;opacity:.65}
+.ockg-links a{color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
+.ockg-links a:hover{opacity:1;text-decoration-color:currentColor}
+.ockg-links .ockg-sep{opacity:.35}
+.ockg-spacer{flex:1 1 auto}
+.ockg-card{box-sizing:border-box;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1,#34353c);border-radius:10px;background:var(--dsw-alias-bg-layer-1,#202127)}
+.ockg-btn{height:26px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l2,#43444c);border-radius:7px;background:var(--dsw-alias-bg-layer-2,#2a2b32);color:inherit;font-family:inherit;font-size:12px;line-height:1;cursor:pointer;white-space:nowrap}
+.ockg-btn:hover:not(:disabled){border-color:var(--dsw-alias-label-secondary,#a2a4ad)}
+.ockg-btn:disabled{opacity:.45;cursor:default}
+.ockg-btn[data-kind="primary"]{background:var(--dsw-alias-brand-primary,#5b8cff);border-color:transparent;color:#fff}
+.ockg-btn[data-kind="ghost"]{background:transparent;border-color:transparent;padding:0 6px;opacity:.7}
+.ockg-btn[data-kind="ghost"]:hover{opacity:1}
+.ockg-btn[data-kind="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
+.ockg-badge{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:999px;font-size:10.5px;line-height:1;background:var(--dsw-alias-bg-layer-2,#2a2b32);opacity:.85;white-space:nowrap}
+.ockg-badge[data-tone="active"]{color:var(--dsw-alias-state-success-primary,#3fb950);background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#3fb950) 16%,transparent);opacity:1}
+.ockg-badge[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149);background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#f85149) 14%,transparent);opacity:1}
+.ockg-mask{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;opacity:.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ockg-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:26px}
+.ockg-line+.ockg-line{margin-top:6px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--dsw-alias-border-l1,#34353c) 60%,transparent)}
+.ockg-label{font-size:11px;line-height:1;opacity:.55;white-space:nowrap}
+.ockg-strong{font-size:12.5px;line-height:17px;font-weight:600}
+.ockg-harness{display:flex;align-items:center;gap:8px;min-height:22px;flex-wrap:wrap}
+.ockg-harness+.ockg-harness{margin-top:2px}
+.ockg-harness-name{flex:0 0 92px;font-size:12.5px;line-height:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ockg-money{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.ockg-rows{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1,#34353c);border-radius:10px;background:var(--dsw-alias-bg-layer-1,#202127);overflow:hidden}
+.ockg-key{display:flex;align-items:center;gap:8px;padding:7px 10px;flex-wrap:wrap;cursor:pointer}
+.ockg-key+.ockg-key{border-top:1px solid color-mix(in srgb,var(--dsw-alias-border-l1,#34353c) 55%,transparent)}
+.ockg-key:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#e9eaee) 4%,transparent)}
+.ockg-key[data-active="1"]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#3fb950) 7%,transparent);box-shadow:inset 3px 0 0 var(--dsw-alias-state-success-primary,#3fb950);cursor:default}
+.ockg-name-cell{flex:0 0 92px;min-width:0;display:flex;align-items:center}
+.ockg-key-name{box-sizing:border-box;width:100%;font-size:12.5px;line-height:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px;padding:0 2px;margin-left:-2px}
+.ockg-key-name:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#e9eaee) 8%,transparent)}
+.ockg-rename{box-sizing:border-box;width:100%;height:22px;padding:0 4px;border:1px solid var(--dsw-alias-brand-primary,#5b8cff);border-radius:4px;background:var(--dsw-alias-bg-base,#17181b);color:inherit;font-family:inherit;font-size:12.5px;font-weight:600}
+.ockg-mask-cell{flex:0 0 108px;min-width:0}
+.ockg-badges{display:flex;align-items:center;gap:4px;flex:0 0 auto;min-width:0}
+.ockg-chips{display:flex;align-items:center;gap:10px;margin-left:auto;flex:0 0 auto}
+.ockg-chip{display:flex;flex-direction:column;gap:3px;width:46px}
+.ockg-chip-line{display:flex;align-items:baseline;gap:4px}
+.ockg-chip-label{font-size:10px;line-height:1;opacity:.55}
+.ockg-chip-value{font-size:12px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.ockg-chip-value[data-tone="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}
+.ockg-chip-value[data-tone="warn"]{color:var(--dsw-alias-state-warn-primary,#d29922)}
+.ockg-chip-value[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
+.ockg-chip-value[data-tone="idle"]{opacity:.6}
+.ockg-mini{position:relative;display:block;height:3px;border-radius:2px;background:color-mix(in srgb,var(--dsw-alias-label-secondary,#a2a4ad) 18%,transparent);overflow:visible}
+.ockg-mini-used{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--dsw-alias-state-success-primary,#3fb950);transition:width .3s ease}
+.ockg-mini-used[data-tone="warn"]{background:var(--dsw-alias-state-warn-primary,#d29922)}
+.ockg-mini-used[data-tone="danger"]{background:var(--dsw-alias-state-error-primary,#f85149)}
+.ockg-mini-used[data-tone="idle"]{background:var(--dsw-alias-state-idle-primary,#70727a)}
+.ockg-mini-time{position:absolute;top:-2px;bottom:-2px;width:1.5px;border-radius:1px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#e9eaee) 55%,transparent)}
+.ockg-actions{flex:0 0 auto;margin-left:6px}
+.ockg-edit{width:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed color-mix(in srgb,var(--dsw-alias-border-l1,#34353c) 70%,transparent)}
+.ockg-input{box-sizing:border-box;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l1,#34353c);border-radius:6px;background:var(--dsw-alias-bg-base,#17181b);color:inherit;font-family:inherit;font-size:12px;min-width:0}
+.ockg-msg{margin:0;font-size:11.5px;line-height:16px}
+.ockg-msg[data-tone="error"]{color:var(--dsw-alias-state-error-primary,#f85149)}
+.ockg-msg[data-tone="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}
+@media (max-width:560px){
+  .ockg-page{padding:14px 14px 24px;gap:8px}
+  .ockg-key{gap:6px 8px;padding:8px 9px}
+  .ockg-name-cell{flex:0 0 auto;min-width:78px;max-width:46%}
+  .ockg-mask-cell{flex:1 1 auto;min-width:0}
+  .ockg-badges{flex:0 0 auto}
+  .ockg-actions{margin-left:0}
+  .ockg-chips{flex:1 1 100%;margin-left:0;order:9;justify-content:flex-start}
+  .ockg-chip{width:52px}
+}
+`
+
+function useStyles() {
+  React.useEffect(() => {
+    const id = 'ockg-kirocrew-styles'
+    if (document.getElementById(id) !== null) return undefined
+    const tag = document.createElement('style')
+    tag.id = id
+    tag.textContent = CSS
+    document.head.appendChild(tag)
+    return () => {
+      if (tag.parentNode !== null) tag.parentNode.removeChild(tag)
+    }
+  }, [])
+}
+
+// ── small pieces ─────────────────────────────────────────────────────────────
+function MiniBar(props) {
+  const used = props.used === null ? 0 : clamp(props.used, 0, 100)
+  const elapsed = props.elapsed === null ? null : clamp(props.elapsed, 0, 100)
+  return h('span', { className: 'ockg-mini' }, [
+    h('span', { key: 'u', className: 'ockg-mini-used', 'data-tone': props.tone, style: { width: used + '%' } }),
+    elapsed === null ? null : h('span', { key: 't', className: 'ockg-mini-time', style: { left: 'calc(' + elapsed + '% - 1px)' } }),
+  ])
+}
+
+function WindowChip(props) {
+  const window = props.window
+  const pace = paceOf(props.kind, window, props.now)
+  const used = pace === null || pace.used === null ? null : pace.used
+  const label = paceLabel(pace)
+  const percent = window && typeof window.percent === 'number' ? Math.round(window.percent) : null
+  return h('span', {
+    className: 'ockg-chip',
+    title: [
+      props.label,
+      percent === null ? '无数据' : '已用 ' + percent,
+      pace !== null && pace.elapsed !== null ? '已过 ' + Math.round(pace.elapsed) : '',
+      label.text,
+      window && window.resetsAt ? '重置 ' + fmtStamp(window.resetsAt) : '',
+    ].filter((part) => part !== '').join(' · '),
+  }, [
+    h('span', { key: 'line', className: 'ockg-chip-line' }, [
+      h('span', { key: 'l', className: 'ockg-chip-label' }, props.label),
+      h('span', { key: 'v', className: 'ockg-chip-value', 'data-tone': toneOf(percent) }, percent === null ? '--' : String(percent)),
+    ]),
+    h(MiniBar, { key: 'bar', used, elapsed: pace === null ? null : pace.elapsed, tone: toneOf(percent) }),
+  ])
+}
+
+// ── what each harness is spending right now ─────────────────────────────────
+const HARNESS_ROWS = ['claude', 'codex', 'pi']
+
+function SummaryCard(props) {
+  const data = props.data || {}
+  const harnesses = data.harnesses || {}
+  return h('div', { className: 'ockg-card' }, [
+    HARNESS_ROWS.map((harnessId) => {
+      const item = harnesses[harnessId] || { name: harnessId, keyLabel: '', error: '' }
+      const label = item.keyLabel || ''
+      const drift = label !== '' && item.matchesActive !== true
+      return h('div', {
+        className: 'ockg-harness',
+        key: harnessId,
+        title: item.path ? item.path + (item.error ? ' · ' + item.error : '') : (item.error || ''),
+      }, [
+        h('span', { className: 'ockg-harness-name', key: 'name' }, item.name || harnessId),
+        label
+          ? h('span', { className: 'ockg-strong', key: 'key' }, label)
+          : h('span', { className: 'ockg-hint', key: 'key', style: { marginTop: 0 } }, '未配置'),
+        drift ? h('span', { className: 'ockg-badge', key: 'badge', 'data-tone': 'danger' }, '未同步') : null,
+        item.error
+          ? h('span', { className: 'ockg-msg', key: 'err', 'data-tone': 'error' }, item.error)
+          : null,
+      ])
+    }),
+    props.notice !== null
+      ? h('p', { key: 'notice', className: 'ockg-msg', 'data-tone': props.notice.tone, style: { marginTop: 6 } }, props.notice.text)
+      : null,
+  ])
+}
+
+// ── one key row: fixed name column, masked secret, badges, chips ────────────
+function KeyRow(props) {
+  const entry = props.entry
+  const [renaming, setRenaming] = React.useState(false)
+  const [label, setLabel] = React.useState(entry.label || '')
+  const [confirmDelete, setConfirmDelete] = React.useState(false)
+  const [menu, setMenu] = React.useState(false)
+  React.useEffect(() => { setLabel(entry.label || '') }, [entry.label])
+  const windows = entry.usage || {}
+  const cells = [
+    { key: 'rolling', label: '5h' },
+    { key: 'weekly', label: '周' },
+    { key: 'monthly', label: '月' },
+  ]
+  const commit = () => {
+    setRenaming(false)
+    const next = label.trim()
+    if (next !== '' && next !== (entry.label || '')) props.onRename(entry.id, next)
+  }
+  return h('div', {
+    className: 'ockg-key',
+    'data-active': entry.active ? '1' : '0',
+    onClick: () => { if (menu || renaming) return; if (!entry.active) props.onUse(entry.id) },
+    title: entry.active ? '正在使用' : '点击切换到这把 Key',
+    onKeyDown: (event) => {
+      if ((event.key === 'Enter' || event.key === ' ') && !menu && !renaming && !entry.active) {
+        event.preventDefault()
+        props.onUse(entry.id)
+      }
+    },
+    role: 'button',
+    tabIndex: entry.active ? -1 : 0,
+  }, [
+    h('span', { className: 'ockg-name-cell', key: 'name-cell' }, renaming
+      ? h('input', {
+        className: 'ockg-rename', value: label, autoFocus: true,
+        onClick: (event) => event.stopPropagation(),
+        onChange: (event) => setLabel(event.target.value),
+        onBlur: commit,
+        onKeyDown: (event) => {
+          event.stopPropagation()
+          if (event.key === 'Enter') commit()
+          if (event.key === 'Escape') { setLabel(entry.label || ''); setRenaming(false) }
+        },
+      })
+      : h('span', {
+        className: 'ockg-key-name',
+        title: '点一下改名',
+        onClick: (event) => { event.stopPropagation(); if (entry.active) { setRenaming(true) } else { setRenaming(true) } },
+      }, entry.label || entry.id)),
+    h('span', { className: 'ockg-mask-cell', key: 'mask' }, h('span', { className: 'ockg-mask', title: entry.masked }, entry.masked || '')),
+    h('span', { className: 'ockg-badges', key: 'badges' }, [
+      entry.active ? h('span', { key: 'active', className: 'ockg-badge', 'data-tone': 'active' }, '使用中') : null,
+      entry.usageError ? h('span', { key: 'err', className: 'ockg-msg', 'data-tone': 'error', title: entry.usageError }, '无用量') : null,
+    ]),
+    h('span', { className: 'ockg-chips', key: 'chips' }, cells.map((cell) => h(WindowChip, {
+      key: cell.key, label: cell.label, kind: cell.key, window: windows[cell.key], now: props.now,
+    }))),
+    h('span', { className: 'ockg-actions', key: 'actions' },
+      h('button', {
+        type: 'button', className: 'ockg-btn', 'data-kind': 'ghost', disabled: props.busy,
+        title: '删除', onClick: (event) => { event.stopPropagation(); setMenu(!menu); setConfirmDelete(false) },
+      }, '⋯')),
+    menu
+      ? h('div', { className: 'ockg-edit', key: 'menu', onClick: (event) => event.stopPropagation() }, confirmDelete
+        ? [
+          h('span', { key: 'q', className: 'ockg-hint' }, '删除「' + (entry.label || entry.id) + '」？'),
+          h('button', { key: 'yes', type: 'button', className: 'ockg-btn', 'data-kind': 'danger', disabled: props.busy, onClick: () => { setMenu(false); props.onRemove(entry.id) } }, '确认删除'),
+        ]
+        : [
+          h('button', { key: 'del', type: 'button', className: 'ockg-btn', 'data-kind': 'danger', disabled: props.busy, onClick: () => setConfirmDelete(true) }, '删除'),
+        ])
+      : null,
+  ])
+}
+
+// ── add one key, folded away until asked for ────────────────────────────────
+function AddKey(props) {
+  const [open, setOpen] = React.useState(false)
+  const [label, setLabel] = React.useState('')
+  const [secret, setSecret] = React.useState('')
+  const [reveal, setReveal] = React.useState(false)
+  if (!open) {
+    return h('div', { key: 'add' }, h('button', {
+      type: 'button', className: 'ockg-btn', disabled: props.busy, onClick: () => setOpen(true),
+    }, '＋ 添加 Key'))
+  }
+  return h('div', { className: 'ockg-card' }, [
+    h('div', { className: 'ockg-line', key: 'head' }, [
+      h('span', { className: 'ockg-strong', key: 'title' }, '添加 Key'),
+      h('span', { className: 'ockg-spacer' }),
+      h('button', {
+        key: 'hide', type: 'button', className: 'ockg-btn', 'data-kind': 'ghost',
+        onClick: () => { setOpen(false); setLabel(''); setSecret('') },
+      }, '收起'),
+    ]),
+    h('div', { className: 'ockg-edit', key: 'inputs', style: { borderTop: 'none', paddingTop: 0 } }, [
+      h('input', {
+        key: 'label', className: 'ockg-input', style: { flex: '1 1 120px' },
+        placeholder: '名字（可选）', value: label, onChange: (event) => setLabel(event.target.value),
+      }),
+      h('input', {
+        key: 'secret', className: 'ockg-input', style: { flex: '2 1 220px' },
+        type: reveal ? 'text' : 'password', placeholder: 'oc_... OpenCode Go API Key',
+        value: secret, onChange: (event) => setSecret(event.target.value),
+      }),
+      h('button', { key: 'show', type: 'button', className: 'ockg-btn', 'data-kind': 'ghost', onClick: () => setReveal(!reveal) }, reveal ? '隐藏' : '显示'),
+      h('button', {
+        key: 'add', type: 'button', className: 'ockg-btn', 'data-kind': 'primary',
+        disabled: props.busy || secret.trim() === '',
+        onClick: () => { props.onAdd(label, secret); setLabel(''); setSecret('') },
+      }, '添加'),
+    ]),
+  ])
+}
+
+// ── the page ────────────────────────────────────────────────────────────────
+function OpenCodeGoKeysPage() {
+  useStyles()
+  const [snapshot, setSnapshot] = React.useState({ status: 'loading', data: null, error: '' })
+  const [now, setNow] = React.useState(Date.now())
+  const [pending, setPending] = React.useState('')
+  const [notice, setNotice] = React.useState(null)
+
+  const run = async (label, action) => {
+    setPending(label)
+    setNotice(null)
+    try {
+      const value = await action()
+      setSnapshot({ status: 'ready', data: value, error: '' })
+      return value
+    } catch (error) {
+      setNotice({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
+      return undefined
+    } finally {
+      setPending('')
+    }
+  }
+
+  const load = React.useCallback(async () => {
+    try {
+      const value = await call('state')
+      setSnapshot({ status: 'ready', data: value, error: '' })
+    } catch (error) {
+      setSnapshot({ status: 'error', data: null, error: error instanceof Error ? error.message : String(error) })
+    }
+  }, [])
+
+  React.useEffect(() => {
+    void load()
+    const poll = setInterval(() => { void load() }, POLL_MS)
+    const clock = setInterval(() => setNow(Date.now()), 15000)
+    return () => { clearInterval(poll); clearInterval(clock) }
+  }, [load])
+
+  const data = snapshot.data || {}
+  const keys = Array.isArray(data.keys) ? data.keys : []
+  const busy = pending !== ''
+
+  if (snapshot.status === 'loading') {
+    return h('div', { className: 'ockg-page' }, h('p', { className: 'ockg-hint' }, '加载中…'))
+  }
+  if (snapshot.status === 'error') {
+    return h('div', { className: 'ockg-page' }, h('p', { className: 'ockg-msg', 'data-tone': 'error' }, snapshot.error))
+  }
+
+  const useKey = (id) => run('use', async () => {
+    const value = await call('use', { id })
+    const label = value.keys.find((entry) => entry.active)?.label || '当前 Key'
+    const errors = value.harnessErrors || {}
+    const failed = Object.keys(errors)
+    if (failed.length > 0) {
+      const details = failed.map((harnessId) => ((value.harnesses && value.harnesses[harnessId] && value.harnesses[harnessId].name) || harnessId) + '：' + errors[harnessId])
+      setNotice({ tone: 'error', text: '已切到「' + label + '」，但 ' + details.join('；') })
+    } else {
+      setNotice({ tone: 'ok', text: '已切到「' + label + '」，Claude Code / Codex / Pi 的 Key 都已同步（新会话生效）' })
+    }
+    return value
+  })
+
+  return h('div', { className: 'ockg-page' }, [
+    h('div', { className: 'ockg-top', key: 'top' }, [
+      h('h1', { className: 'ockg-title', key: 'title' }, 'OpenCode Go Keys'),
+      h('span', { className: 'ockg-hint', key: 'at' }, data.lastUpdated ? '更新于 ' + fmtStamp(data.lastUpdated) : ''),
+      h('span', { className: 'ockg-spacer', key: 'spacer' }),
+      h('button', {
+        key: 'refresh', type: 'button', className: 'ockg-btn', disabled: busy,
+        onClick: () => { void run('refresh', () => call('refresh', {})) },
+      }, busy ? '处理中…' : '刷新'),
+    ]),
+    h(SummaryCard, {
+      key: 'summary',
+      data,
+      busy,
+      notice: notice !== null && notice.text ? notice : null,
+    }),
+    keys.length === 0
+      ? h('p', { key: 'empty', className: 'ockg-hint' }, '还没有 Key，在下面添加第一把。')
+      : h('div', { className: 'ockg-rows', key: 'keys' }, keys.map((entry) => h(KeyRow, {
+        key: entry.id,
+        entry,
+        now,
+        busy,
+        onUse: useKey,
+        onRename: (id, label) => { void run('rename', async () => {
+          const value = await call('rename', { id, label })
+          return value
+        }) },
+        onRemove: (id) => { void run('remove', async () => {
+          const value = await call('remove', { id })
+          setNotice({ tone: 'ok', text: '已删除' })
+          return value
+        }) },
+      }))),
+    h(AddKey, {
+      key: 'add',
+      busy,
+      onAdd: (label, secret) => { void run('add', async () => {
+        const value = await call('add', { label, key: secret })
+        setNotice({ tone: 'ok', text: '已添加并刷新用量' })
+        return value
+      }) },
+    }),
+    h('div', { className: 'ockg-links', key: 'links' }, [
+      h('a', { key: 'billing', href: 'https://opencode.ai/console/go', target: '_blank', rel: 'noreferrer' }, '订阅与支付'),
+      h('span', { key: 's1', className: 'ockg-sep' }, '·'),
+      h('a', { key: 'signup', href: 'https://opencode.ai/console/signup', target: '_blank', rel: 'noreferrer' }, '注册新账号'),
+      h('span', { key: 's2', className: 'ockg-sep' }, '·'),
+      h('a', { key: 'console', href: 'https://opencode.ai/console', target: '_blank', rel: 'noreferrer' }, 'OpenCode 控制台'),
+    ]),
+    h('p', { className: 'ockg-hint', key: 'foot' }, '点任意一行即切换到该 Key，同时改写 Claude Code、Codex、Pi 的 Key（新会话生效）；点名字可原地改名。'),
+  ])
+}
+
+export default OpenCodeGoKeysPage

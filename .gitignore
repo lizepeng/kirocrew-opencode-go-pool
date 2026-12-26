@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.ocgk-backup
+*.bak*
+data/
+.DS_Store
+node_modules/

@@ -1,0 +1,48 @@
+{
+  "name": "opencode-go-keys",
+  "version": "0.10.1",
+  "displayName": "OpenCode Go Keys",
+  "description": "Hold several OpenCode Go API keys, read each key's 5-hour, weekly and monthly quota with its time-progress pace, and switch the key Claude Code, Codex and Pi spend — one click on the row.",
+  "author": "local",
+  "license": "MIT",
+  "minKiroCrewVersion": "0.13.0",
+  "defaultEnabled": false,
+  "platform": {
+    "os": [
+      "macos",
+      "linux",
+      "windows"
+    ]
+  },
+  "backend": {
+    "hooks": {
+      "routes": "backend.hooks:register_routes",
+      "on_startup": "backend.hooks:on_startup",
+      "on_shutdown": "backend.hooks:on_shutdown"
+    }
+  },
+  "ui": {
+    "entry": "index.mjs",
+    "pages": [
+      {
+        "route": "/apps/opencode-go-keys",
+        "label": "Go Keys",
+        "icon": "key-round"
+      }
+    ]
+  },
+  "permissions": {
+    "api": [
+      "/api/apps/opencode-go-keys",
+      "/api/apps/opencode-go-keys/*"
+    ],
+    "storage": true,
+    "network": true
+  },
+  "tags": [
+    "opencode",
+    "usage",
+    "keys",
+    "balance"
+  ]
+}
