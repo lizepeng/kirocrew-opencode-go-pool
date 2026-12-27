@@ -59,21 +59,20 @@ const CSS = `
 .ockg-rename{box-sizing:border-box;width:100%;height:22px;padding:0 4px;border:1px solid var(--dsw-alias-brand-primary,#5b8cff);border-radius:4px;background:var(--dsw-alias-bg-base,#17181b);color:inherit;font-family:inherit;font-size:12.5px;font-weight:600}
 .ockg-mask-cell{flex:0 0 108px;min-width:0}
 .ockg-badges{display:flex;align-items:center;gap:4px;flex:0 0 auto;min-width:0}
-.ockg-chips{display:flex;align-items:center;gap:10px;margin-left:auto;flex:0 0 auto}
-.ockg-chip{display:flex;flex-direction:column;gap:3px;width:46px}
-.ockg-chip-line{display:flex;align-items:baseline;gap:4px}
-.ockg-chip-label{font-size:10px;line-height:1;opacity:.55}
-.ockg-chip-value{font-size:12px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
-.ockg-chip-value[data-tone="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}
-.ockg-chip-value[data-tone="warn"]{color:var(--dsw-alias-state-warn-primary,#d29922)}
-.ockg-chip-value[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
-.ockg-chip-value[data-tone="idle"]{opacity:.6}
-.ockg-mini{position:relative;display:block;height:3px;border-radius:2px;background:color-mix(in srgb,var(--dsw-alias-label-secondary,#a2a4ad) 18%,transparent);overflow:visible}
-.ockg-mini-used{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--dsw-alias-state-success-primary,#3fb950);transition:width .3s ease}
-.ockg-mini-used[data-tone="warn"]{background:var(--dsw-alias-state-warn-primary,#d29922)}
-.ockg-mini-used[data-tone="danger"]{background:var(--dsw-alias-state-error-primary,#f85149)}
-.ockg-mini-used[data-tone="idle"]{background:var(--dsw-alias-state-idle-primary,#70727a)}
-.ockg-mini-time{position:absolute;top:-2px;bottom:-2px;width:1.5px;border-radius:1px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#e9eaee) 55%,transparent)}
+.ockg-worst{display:flex;flex-direction:column;gap:4px;width:64px;margin-left:auto;flex:0 0 auto}
+.ockg-worst-line{display:flex;align-items:baseline;justify-content:flex-end;gap:5px}
+.ockg-worst-label{font-size:11px;line-height:1;opacity:.6}
+.ockg-worst-value{font-size:20px;line-height:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.ockg-worst-value[data-tone="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}
+.ockg-worst-value[data-tone="warn"]{color:var(--dsw-alias-state-warn-primary,#d29922)}
+.ockg-worst-value[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
+.ockg-worst-value[data-tone="idle"]{opacity:.6}
+.ockg-worst-pct{font-size:11px;line-height:1;opacity:.55;margin-left:-5px}
+.ockg-worst-bar{position:relative;display:block;height:3px;border-radius:2px;background:color-mix(in srgb,var(--dsw-alias-label-secondary,#a2a4ad) 18%,transparent);overflow:hidden}
+.ockg-worst-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--dsw-alias-state-success-primary,#3fb950);transition:width .3s ease}
+.ockg-worst-bar[data-tone="warn"]>i{background:var(--dsw-alias-state-warn-primary,#d29922)}
+.ockg-worst-bar[data-tone="danger"]>i{background:var(--dsw-alias-state-error-primary,#f85149)}
+.ockg-worst-bar[data-tone="idle"]>i{background:var(--dsw-alias-state-idle-primary,#70727a)}
 .ockg-actions{flex:0 0 auto;margin-left:6px}
 .ockg-edit{width:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed color-mix(in srgb,var(--dsw-alias-border-l1,#34353c) 70%,transparent)}
 .ockg-input{box-sizing:border-box;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l1,#34353c);border-radius:6px;background:var(--dsw-alias-bg-base,#17181b);color:inherit;font-family:inherit;font-size:12px;min-width:0}
@@ -87,8 +86,7 @@ const CSS = `
   .ockg-mask-cell{flex:1 1 auto;min-width:0}
   .ockg-badges{flex:0 0 auto}
   .ockg-actions{margin-left:0}
-  .ockg-chips{flex:1 1 100%;margin-left:0;order:9;justify-content:flex-start}
-  .ockg-chip{width:52px}
+  .ockg-worst{margin-left:auto}
 }
 `
 
@@ -106,38 +104,55 @@ function useStyles() {
   }, [])
 }
 
-// ── small pieces ─────────────────────────────────────────────────────────────
-function MiniBar(props) {
-  const used = props.used === null ? 0 : clamp(props.used, 0, 100)
-  const elapsed = props.elapsed === null ? null : clamp(props.elapsed, 0, 100)
-  return h('span', { className: 'ockg-mini' }, [
-    h('span', { key: 'u', className: 'ockg-mini-used', 'data-tone': props.tone, style: { width: used + '%' } }),
-    elapsed === null ? null : h('span', { key: 't', className: 'ockg-mini-time', style: { left: 'calc(' + elapsed + '% - 1px)' } }),
-  ])
+// ── the number that decides: the fullest of a key's three windows ───────────
+const WINDOW_KINDS = ['rolling', 'weekly', 'monthly']
+const WINDOW_LABELS = { rolling: '5h', weekly: '周', monthly: '月' }
+
+function usedPercents(entry) {
+  const usage = entry.usage || {}
+  const values = []
+  for (const kind of WINDOW_KINDS) {
+    const window = usage[kind]
+    if (window && typeof window.percent === 'number' && Number.isFinite(window.percent)) values.push(window.percent)
+  }
+  return values
 }
 
-function WindowChip(props) {
-  const window = props.window
-  const pace = paceOf(props.kind, window, props.now)
-  const used = pace === null || pace.used === null ? null : pace.used
-  const label = paceLabel(pace)
-  const percent = window && typeof window.percent === 'number' ? Math.round(window.percent) : null
-  return h('span', {
-    className: 'ockg-chip',
-    title: [
-      props.label,
-      percent === null ? '无数据' : '已用 ' + percent,
-      pace !== null && pace.elapsed !== null ? '已过 ' + Math.round(pace.elapsed) : '',
-      label.text,
-      window && window.resetsAt ? '重置 ' + fmtStamp(window.resetsAt) : '',
-    ].filter((part) => part !== '').join(' · '),
-  }, [
-    h('span', { key: 'line', className: 'ockg-chip-line' }, [
-      h('span', { key: 'l', className: 'ockg-chip-label' }, props.label),
-      h('span', { key: 'v', className: 'ockg-chip-value', 'data-tone': toneOf(percent) }, percent === null ? '--' : String(percent)),
-    ]),
-    h(MiniBar, { key: 'bar', used, elapsed: pace === null ? null : pace.elapsed, tone: toneOf(percent) }),
-  ])
+function worstWindow(entry) {
+  const usage = entry.usage || {}
+  let worst = null
+  for (const kind of WINDOW_KINDS) {
+    const window = usage[kind]
+    if (window && typeof window.percent === 'number' && Number.isFinite(window.percent)) {
+      if (worst === null || window.percent > worst.percent) {
+        worst = { kind, label: WINDOW_LABELS[kind], percent: window.percent }
+      }
+    }
+  }
+  return worst
+}
+
+// A key is only as usable as its fullest window: compare the descending list
+// of used percents, smallest first. Keys without any reading sort last.
+function compareEntries(a, b) {
+  const pa = usedPercents(a).sort((x, y) => y - x)
+  const pb = usedPercents(b).sort((x, y) => y - x)
+  if (pa.length === 0 && pb.length === 0) return 0
+  if (pa.length === 0) return 1
+  if (pb.length === 0) return -1
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const x = i < pa.length ? pa[i] : -1
+    const y = i < pb.length ? pb[i] : -1
+    if (x !== y) return x - y
+  }
+  return 0
+}
+
+function orderedKeys(keys) {
+  return keys
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => compareEntries(a.entry, b.entry) || a.index - b.index)
+    .map((item) => item.entry)
 }
 
 // ── what each harness is spending right now ─────────────────────────────────
@@ -180,12 +195,12 @@ function KeyRow(props) {
   const [confirmDelete, setConfirmDelete] = React.useState(false)
   const [menu, setMenu] = React.useState(false)
   React.useEffect(() => { setLabel(entry.label || '') }, [entry.label])
-  const windows = entry.usage || {}
-  const cells = [
-    { key: 'rolling', label: '5h' },
-    { key: 'weekly', label: '周' },
-    { key: 'monthly', label: '月' },
-  ]
+  const worst = worstWindow(entry)
+  const usage = entry.usage || {}
+  const breakdown = WINDOW_KINDS.map((kind) => {
+    const window = usage[kind]
+    return WINDOW_LABELS[kind] + ' ' + (window && typeof window.percent === 'number' ? Math.round(window.percent) : '--')
+  }).join(' · ')
   const commit = () => {
     setRenaming(false)
     const next = label.trim()
@@ -227,9 +242,22 @@ function KeyRow(props) {
       entry.active ? h('span', { key: 'active', className: 'ockg-badge', 'data-tone': 'active' }, '使用中') : null,
       entry.usageError ? h('span', { key: 'err', className: 'ockg-msg', 'data-tone': 'error', title: entry.usageError }, '无用量') : null,
     ]),
-    h('span', { className: 'ockg-chips', key: 'chips' }, cells.map((cell) => h(WindowChip, {
-      key: cell.key, label: cell.label, kind: cell.key, window: windows[cell.key], now: props.now,
-    }))),
+    h('span', {
+      className: 'ockg-worst',
+      key: 'worst',
+      title: (worst === null ? '还没有用量数据' : '最满的限额：' + worst.label + ' ' + Math.round(worst.percent) + '（越低越好）')
+        + ' · 三个限额：' + breakdown,
+    }, worst === null
+      ? h('span', { className: 'ockg-hint', style: { textAlign: 'right' } }, '--')
+      : [
+        h('span', { className: 'ockg-worst-line', key: 'line' }, [
+          h('span', { className: 'ockg-worst-label', key: 'label' }, worst.label),
+          h('span', { className: 'ockg-worst-value', key: 'value', 'data-tone': toneOf(worst.percent) }, String(Math.round(worst.percent))),
+          h('span', { className: 'ockg-worst-pct', key: 'pct' }, '%'),
+        ]),
+        h('span', { className: 'ockg-worst-bar', key: 'bar', 'data-tone': toneOf(worst.percent), 'aria-hidden': true },
+          h('i', { style: { width: clamp(worst.percent, 0, 100) + '%' } })),
+      ]),
     h('span', { className: 'ockg-actions', key: 'actions' },
       h('button', {
         type: 'button', className: 'ockg-btn', 'data-kind': 'ghost', disabled: props.busy,
@@ -330,6 +358,7 @@ function OpenCodeGoKeysPage() {
   const data = snapshot.data || {}
   const keys = Array.isArray(data.keys) ? data.keys : []
   const busy = pending !== ''
+  const ordered = orderedKeys(keys)
 
   if (snapshot.status === 'loading') {
     return h('div', { className: 'ockg-page' }, h('p', { className: 'ockg-hint' }, '加载中…'))
@@ -370,7 +399,7 @@ function OpenCodeGoKeysPage() {
     }),
     keys.length === 0
       ? h('p', { key: 'empty', className: 'ockg-hint' }, '还没有 Key，在下面添加第一把。')
-      : h('div', { className: 'ockg-rows', key: 'keys' }, keys.map((entry) => h(KeyRow, {
+      : h('div', { className: 'ockg-rows', key: 'keys' }, ordered.map((entry) => h(KeyRow, {
         key: entry.id,
         entry,
         now,
@@ -402,7 +431,7 @@ function OpenCodeGoKeysPage() {
       h('span', { key: 's2', className: 'ockg-sep' }, '·'),
       h('a', { key: 'console', href: 'https://opencode.ai/console', target: '_blank', rel: 'noreferrer' }, 'OpenCode 控制台'),
     ]),
-    h('p', { className: 'ockg-hint', key: 'foot' }, '点任意一行即切换到该 Key，同时改写 Claude Code、Codex、Pi 的 Key（新会话生效）；点名字可原地改名。'),
+    h('p', { className: 'ockg-hint', key: 'foot' }, '按「最满的那个限额」（5h / 周 / 月里已用百分比最高的）从少到多排序，行右侧显示的就是它；点任意一行切到该 Key（同时同步 Claude Code / Codex / Pi 的 Key，新会话生效）；点名字可原地改名。'),
   ])
 }
 

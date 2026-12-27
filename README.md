@@ -63,6 +63,15 @@ kirocrew app enable opencode-go-keys
 The page answers one question — *which key has room left?* — and makes switching it
 a single click anywhere on the row.
 
+**Which key can I still use?** A key is only as usable as its *fullest* window: the
+5-hour, weekly and monthly quotas are three separate limits, so whichever of the
+three has the highest used percentage is the one that will stop you. Each key row
+therefore shows just that number — the window label and its used percentage, with a
+small bar and a colour (green < 70, amber 70–90, red ≥ 90) — and the list is sorted
+**ascending by it**: the top row is the key with the most headroom, the bottom row
+is closest to running out. The full three-window breakdown (and the window that
+produced the number) is in the row's tooltip. Nothing else competes for attention.
+
 - **Top card** — one line per harness: `Claude Code <key>`, `Codex <key>`,
   `Pi <key>`. Each names the key that harness really holds (no secret shown),
   styled exactly like the key names below. A red `未同步` badge appears only when a
@@ -71,13 +80,13 @@ a single click anywhere on the row.
   `model_provider` was changed away from `opencode-go`, its row says so and the
   plugin leaves that choice alone.
 - **Key rows**, one line each: a fixed-width name column, the masked secret, a
-  `使用中` badge on the active key, then the three window chips (`5h` / `周` / `月`):
-  the number is the used share, the 3px bar draws it, and the 1px tick is how much
-  of the window has elapsed.
+  `使用中` badge on the active key, then the fullest-window reading (`周 90` = the
+  weekly quota is the one most used, at 90%), a 3px bar for it, and `⋯`.
 - **Click anywhere on a row** to switch to that key; the app selection and the
   credential of every harness (Claude Code, Codex, Pi) change together — the next
   session each CLI starts spends the new key. There is no separate switch button,
-  so the columns stay aligned.
+  so the columns stay aligned. Rows are ordered by the fullest-window number, so
+  switching to the top row is always the safe pick.
 - **Click the name** to rename in place (Enter saves, Escape cancels); `⋯` holds
   delete, one confirmation step.
 - Under 560px the row folds to two lines (name/secret/badge, then the chips), so the
