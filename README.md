@@ -28,10 +28,10 @@ kirocrew app enable opencode-go-keys
 - **Keys**: add / rename / remove / pick the active key. Keys live only in this
   app's data dir (`~/.kiro/crew/apps/opencode-go-keys/data/keys.json`, mode 0600)
   because the usage endpoint authenticates with them.
-- **Quota**: per key, the three windows from `https://opencode.ai/zen/go/v1/usage`.
-  Each window is a ring: the coloured arc is the used share, the pale arc is how
-  much of the window has elapsed, and the shorter one is drawn on top. The pace
-  label compares the two (`偏快 / 正常 / 偏慢` plus the projected usage).
+- **Quota**: per key, the three windows from `https://opencode.ai/zen/go/v1/usage`
+  (`rolling` 5h, `weekly`, `monthly`, each with `percent` + `resetsAt`). The page
+  turns them into one headline number — the fullest window — and shows the monthly
+  window separately as the long-run budget (see below).
 
 - **Harnesses**: selecting a key rewrites the credential store of every harness,
   so whichever backend Kiro Crew runs (Claude Code, Codex or Pi) spends the newly
@@ -69,8 +69,15 @@ three has the highest used percentage is the one that will stop you. Each key ro
 therefore shows just that number — the window label and its used percentage, with a
 small bar and a colour (green < 70, amber 70–90, red ≥ 90) — and the list is sorted
 **ascending by it**: the top row is the key with the most headroom, the bottom row
-is closest to running out. The full three-window breakdown (and the window that
-produced the number) is in the row's tooltip. Nothing else competes for attention.
+is closest to running out.
+
+**Should I add another key?** That is a monthly-budget question, so the monthly
+limit is exposed separately: a row whose bottleneck is the weekly limit (say `周 93%`)
+also carries a smaller `月 46%` reading on its right — when no `月` reading is shown,
+the monthly quota *is* the fullest window and the big number is already it. Under
+the list a one-line total sums the monthly budget across all keys: remaining points
+(`剩 62 / 300 点`), how much is used, and which key's monthly quota refills first.
+The full three-window breakdown with reset times is in the row's tooltip.
 
 - **Top card** — one line per harness: `Claude Code <key>`, `Codex <key>`,
   `Pi <key>`. Each names the key that harness really holds (no secret shown),
@@ -80,8 +87,9 @@ produced the number) is in the row's tooltip. Nothing else competes for attentio
   `model_provider` was changed away from `opencode-go`, its row says so and the
   plugin leaves that choice alone.
 - **Key rows**, one line each: a fixed-width name column, the masked secret, a
-  `使用中` badge on the active key, then the fullest-window reading (`周 90` = the
-  weekly quota is the one most used, at 90%), a 3px bar for it, and `⋯`.
+  `使用中` badge on the active key, then the fullest-window reading (`周 90%` = the
+  weekly quota is the one most used, at 90%) with a 3px bar, a smaller `月 46%`
+  when the monthly quota is not the bottleneck, and `⋯`.
 - **Click anywhere on a row** to switch to that key; the app selection and the
   credential of every harness (Claude Code, Codex, Pi) change together — the next
   session each CLI starts spends the new key. There is no separate switch button,
@@ -89,8 +97,8 @@ produced the number) is in the row's tooltip. Nothing else competes for attentio
   switching to the top row is always the safe pick.
 - **Click the name** to rename in place (Enter saves, Escape cancels); `⋯` holds
   delete, one confirmation step.
-- Under 560px the row folds to two lines (name/secret/badge, then the chips), so the
-  same page works on a phone.
+- Under 560px the row folds to two lines if needed, so the same page works on a
+  phone.
 
 ## What it does *not* touch
 
