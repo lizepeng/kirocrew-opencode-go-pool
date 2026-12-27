@@ -79,6 +79,14 @@ the list a one-line total sums the monthly budget across all keys: remaining poi
 (`剩 62 / 300 点`), how much is used, and which key's monthly quota refills first.
 The full three-window breakdown with reset times is in the row's tooltip.
 
+**Is quota being used faster than time is passing?** Each bar carries a thin white
+tick at that window's elapsed share, and under the fullest-window number a small
+line reads e.g. `已过 94% · 正常` — time progress (`已过 x%`) plus the pace verdict
+(`偏快` / `正常` / `偏慢` / `刚开始`; the tooltip has the projection, e.g.
+`偏快 · 会提前用满` or `正常 · 预计 95`). The monthly reading's bar carries the same
+tick; its tooltip shows elapsed% and reset time, and the row tooltip lists elapsed
+time + reset time for all three windows.
+
 - **Top card** — one line per harness: `Claude Code <key>`, `Codex <key>`,
   `Pi <key>`. Each names the key that harness really holds (no secret shown),
   styled exactly like the key names below. A red `未同步` badge appears only when a
@@ -88,8 +96,10 @@ The full three-window breakdown with reset times is in the row's tooltip.
   plugin leaves that choice alone.
 - **Key rows**, one line each: a fixed-width name column, the masked secret, a
   `使用中` badge on the active key, then the fullest-window reading (`周 90%` = the
-  weekly quota is the one most used, at 90%) with a 3px bar, a smaller `月 46%`
-  when the monthly quota is not the bottleneck, and `⋯`.
+  weekly quota is the one most used, at 90%) with a 3px bar (fill = used, white
+  tick = time progress) and a small line `已过 94% · 正常` (elapsed share + pace
+  verdict), a smaller `月 46%` (with its own time tick) when the monthly quota is
+  not the bottleneck, and `⋯`.
 - **Click anywhere on a row** to switch to that key; the app selection and the
   credential of every harness (Claude Code, Codex, Pi) change together — the next
   session each CLI starts spends the new key. There is no separate switch button,

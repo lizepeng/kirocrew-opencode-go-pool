@@ -59,7 +59,7 @@ const CSS = `
 .ockg-rename{box-sizing:border-box;width:100%;height:22px;padding:0 4px;border:1px solid var(--dsw-alias-brand-primary,#5b8cff);border-radius:4px;background:var(--dsw-alias-bg-base,#17181b);color:inherit;font-family:inherit;font-size:12.5px;font-weight:600}
 .ockg-mask-cell{flex:0 0 108px;min-width:0}
 .ockg-badges{display:flex;align-items:center;gap:4px;flex:0 0 auto;min-width:0}
-.ockg-worst{display:flex;flex-direction:column;gap:4px;width:64px;margin-left:auto;flex:0 0 auto}
+.ockg-worst{display:flex;flex-direction:column;gap:4px;width:86px;margin-left:auto;flex:0 0 auto}
 .ockg-month{display:flex;flex-direction:column;gap:4px;width:42px;flex:0 0 auto}
 .ockg-month-line{display:flex;align-items:baseline;justify-content:flex-end;gap:3px}
 .ockg-month-label{font-size:10px;line-height:1;opacity:.55}
@@ -69,7 +69,7 @@ const CSS = `
 .ockg-month-value[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
 .ockg-month-value[data-tone="idle"]{opacity:.6}
 .ockg-month-pct{font-size:10px;line-height:1;opacity:.5}
-.ockg-month-bar{position:relative;display:block;height:2px;border-radius:1px;background:color-mix(in srgb,var(--dsw-alias-label-secondary,#a2a4ad) 18%,transparent);overflow:hidden}
+.ockg-month-bar{position:relative;display:block;height:2px;border-radius:1px;background:color-mix(in srgb,var(--dsw-alias-label-secondary,#a2a4ad) 18%,transparent);overflow:visible}
 .ockg-month-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:1px;background:var(--dsw-alias-state-success-primary,#3fb950)}
 .ockg-month-bar[data-tone="warn"]>i{background:var(--dsw-alias-state-warn-primary,#d29922)}
 .ockg-month-bar[data-tone="danger"]>i{background:var(--dsw-alias-state-error-primary,#f85149)}
@@ -84,11 +84,20 @@ const CSS = `
 .ockg-worst-value[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
 .ockg-worst-value[data-tone="idle"]{opacity:.6}
 .ockg-worst-pct{font-size:11px;line-height:1;opacity:.55;margin-left:-5px}
-.ockg-worst-bar{position:relative;display:block;height:3px;border-radius:2px;background:color-mix(in srgb,var(--dsw-alias-label-secondary,#a2a4ad) 18%,transparent);overflow:hidden}
+.ockg-worst-bar{position:relative;display:block;height:3px;border-radius:2px;background:color-mix(in srgb,var(--dsw-alias-label-secondary,#a2a4ad) 18%,transparent);overflow:visible}
 .ockg-worst-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--dsw-alias-state-success-primary,#3fb950);transition:width .3s ease}
 .ockg-worst-bar[data-tone="warn"]>i{background:var(--dsw-alias-state-warn-primary,#d29922)}
 .ockg-worst-bar[data-tone="danger"]>i{background:var(--dsw-alias-state-error-primary,#f85149)}
 .ockg-worst-bar[data-tone="idle"]>i{background:var(--dsw-alias-state-idle-primary,#70727a)}
+.ockg-bar-tick{position:absolute;top:-2px;bottom:-2px;width:1.5px;margin-left:-0.75px;border-radius:1px;background:var(--dsw-alias-label-primary,#e9eaee);opacity:.8;pointer-events:none}
+.ockg-month-bar .ockg-bar-tick{top:-1px;bottom:-1px;opacity:.65}
+.ockg-pace{font-size:10px;line-height:14px;text-align:right;white-space:nowrap;color:var(--dsw-alias-label-secondary,#a2a4ad);font-variant-numeric:tabular-nums}
+.ockg-pace-verdict{font-weight:600}
+.ockg-pace-verdict[data-tone="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}
+.ockg-pace-verdict[data-tone="warn"]{color:var(--dsw-alias-state-warn-primary,#d29922)}
+.ockg-pace-verdict[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
+.ockg-pace-verdict[data-tone="muted"]{opacity:.8}
+.ockg-pace-verdict[data-tone="idle"]{opacity:.7}
 .ockg-actions{flex:0 0 auto;margin-left:6px}
 .ockg-edit{width:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed color-mix(in srgb,var(--dsw-alias-border-l1,#34353c) 70%,transparent)}
 .ockg-input{box-sizing:border-box;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l1,#34353c);border-radius:6px;background:var(--dsw-alias-bg-base,#17181b);color:inherit;font-family:inherit;font-size:12px;min-width:0}
@@ -97,8 +106,8 @@ const CSS = `
 .ockg-msg[data-tone="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}
 @media (max-width:560px){
   .ockg-page{padding:14px 14px 24px;gap:8px}
-  .ockg-key{gap:6px 8px;padding:8px 9px}
-  .ockg-name-cell{flex:0 0 auto;min-width:78px;max-width:46%}
+  .ockg-key{gap:6px 6px;padding:8px 9px}
+  .ockg-name-cell{flex:0 0 auto;min-width:56px;max-width:46%}
   .ockg-mask-cell{flex:1 1 auto;min-width:0}
   .ockg-badges{flex:0 0 auto}
   .ockg-actions{margin-left:0}
@@ -237,15 +246,28 @@ function KeyRow(props) {
   React.useEffect(() => { setLabel(entry.label || '') }, [entry.label])
   const worst = worstWindow(entry)
   const usage = entry.usage || {}
+  const now = typeof props.now === 'number' ? props.now : Date.now()
   const breakdown = WINDOW_KINDS.map((kind) => {
     const window = usage[kind]
     const percent = window && typeof window.percent === 'number' ? Math.round(window.percent) + '%' : '--'
     const reset = window && typeof window.resetsAt === 'string' ? fmtStamp(window.resetsAt) : ''
-    return WINDOW_LABELS[kind] + ' ' + percent + (reset ? '（' + reset + ' 重置）' : '')
+    const pace = paceOf(kind, window, now)
+    const elapsed = pace !== null && pace.elapsed !== null ? '已过 ' + Math.round(pace.elapsed) + '%' : ''
+    const bits = [elapsed, reset ? reset + ' 重置' : ''].filter((part) => part !== '')
+    return WINDOW_LABELS[kind] + ' ' + percent + (bits.length > 0 ? '（' + bits.join(' · ') + '）' : '')
   }).join(' · ')
   const monthly = usage.monthly
   const monthlyPercent = monthly && typeof monthly.percent === 'number' && Number.isFinite(monthly.percent) ? monthly.percent : null
   const showMonthly = monthlyPercent !== null && worst !== null && worst.kind !== 'monthly'
+  // Time progress of the two readings on the row: the fullest window's bar gets
+  // a tick at its elapsed share plus a visible "已过 x% · 节奏" line; the monthly
+  // bar gets the same tick so a month that is nearly over reads at a glance.
+  const worstPace = worst === null ? null : paceOf(worst.kind, usage[worst.kind], now)
+  const worstElapsed = worstPace !== null && worstPace.elapsed !== null ? worstPace.elapsed : null
+  const worstPaceLabel = worstPace === null ? null : paceLabel(worstPace)
+  const worstVerdict = worstPaceLabel === null || worstPaceLabel.text === '' ? '' : worstPaceLabel.text.split(' · ')[0]
+  const monthlyPace = monthlyPercent === null ? null : paceOf('monthly', monthly, now)
+  const monthlyElapsed = monthlyPace !== null && monthlyPace.elapsed !== null ? monthlyPace.elapsed : null
   const commit = () => {
     setRenaming(false)
     const next = label.trim()
@@ -283,14 +305,19 @@ function KeyRow(props) {
         onClick: (event) => { event.stopPropagation(); if (entry.active) { setRenaming(true) } else { setRenaming(true) } },
       }, entry.label || entry.id)),
     h('span', { className: 'ockg-mask-cell', key: 'mask' }, h('span', { className: 'ockg-mask', title: entry.masked }, entry.masked || '')),
-    h('span', { className: 'ockg-badges', key: 'badges' }, [
-      entry.active ? h('span', { key: 'active', className: 'ockg-badge', 'data-tone': 'active' }, '使用中') : null,
-      entry.usageError ? h('span', { key: 'err', className: 'ockg-msg', 'data-tone': 'error', title: entry.usageError }, '无用量') : null,
-    ]),
+    (entry.active || entry.usageError)
+      ? h('span', { className: 'ockg-badges', key: 'badges' }, [
+        entry.active ? h('span', { key: 'active', className: 'ockg-badge', 'data-tone': 'active' }, '使用中') : null,
+        entry.usageError ? h('span', { key: 'err', className: 'ockg-msg', 'data-tone': 'error', title: entry.usageError }, '无用量') : null,
+      ])
+      : null,
     h('span', {
       className: 'ockg-worst',
       key: 'worst',
-      title: (worst === null ? '还没有用量数据' : '最满的限额：' + worst.label + ' ' + Math.round(worst.percent) + '（越低越好）')
+      title: (worst === null ? '还没有用量数据'
+        : '最满的限额：' + worst.label + ' ' + Math.round(worst.percent) + '%'
+          + (worstElapsed === null ? '' : ' · 时间进度 ' + Math.round(worstElapsed) + '%（已过）')
+          + (worstPaceLabel !== null && worstPaceLabel.text !== '' ? ' · ' + worstPaceLabel.text : ''))
         + ' · 三个限额：' + breakdown,
     }, worst === null
       ? h('span', { className: 'ockg-hint', style: { textAlign: 'right' } }, '--')
@@ -300,15 +327,35 @@ function KeyRow(props) {
           h('span', { className: 'ockg-worst-value', key: 'value', 'data-tone': toneOf(worst.percent) }, String(Math.round(worst.percent))),
           h('span', { className: 'ockg-worst-pct', key: 'pct' }, '%'),
         ]),
-        h('span', { className: 'ockg-worst-bar', key: 'bar', 'data-tone': toneOf(worst.percent), 'aria-hidden': true },
-          h('i', { style: { width: clamp(worst.percent, 0, 100) + '%' } })),
+        h('span', { className: 'ockg-worst-bar', key: 'bar', 'data-tone': toneOf(worst.percent) },
+          h('i', { style: { width: clamp(worst.percent, 0, 100) + '%' } }),
+          worstElapsed === null ? null : h('em', {
+            key: 'tick',
+            className: 'ockg-bar-tick',
+            style: { left: clamp(worstElapsed, 0, 100) + '%' },
+            title: '时间进度：已过 ' + Math.round(worstElapsed) + '%',
+          })),
+        worstElapsed === null
+          ? null
+          : h('span', {
+            className: 'ockg-pace',
+            key: 'pace',
+            title: (worstPaceLabel !== null ? worstPaceLabel.text + ' · ' : '') + '窗口时间已过 ' + Math.round(worstElapsed) + '%',
+          }, [
+            '已过 ' + Math.round(worstElapsed) + '%',
+            worstVerdict === ''
+              ? null
+              : h('b', { key: 'v', className: 'ockg-pace-verdict', 'data-tone': worstPaceLabel.tone }, ' · ' + worstVerdict),
+          ]),
       ]),
     showMonthly
       ? h('span', {
         className: 'ockg-month',
         key: 'month',
         title: '月额度 ' + Math.round(monthlyPercent) + '%'
+          + (monthlyElapsed === null ? '' : ' · 时间进度已过 ' + Math.round(monthlyElapsed) + '%')
           + (monthly && typeof monthly.resetsAt === 'string' ? ' · ' + fmtStamp(monthly.resetsAt) + ' 重置' : '')
+          + (monthlyPace !== null && paceLabel(monthlyPace).text !== '' ? ' · ' + paceLabel(monthlyPace).text : '')
           + (worst && worst.kind !== 'monthly' ? '（当前最满的是' + worst.label + '，但月额度是长期的总量）' : ''),
       }, [
         h('span', { className: 'ockg-month-line', key: 'line' }, [
@@ -316,8 +363,14 @@ function KeyRow(props) {
           h('span', { className: 'ockg-month-value', key: 'value', 'data-tone': toneOf(monthlyPercent) }, String(Math.round(monthlyPercent))),
           h('span', { className: 'ockg-month-pct', key: 'pct' }, '%'),
         ]),
-        h('span', { className: 'ockg-month-bar', key: 'bar', 'data-tone': toneOf(monthlyPercent), 'aria-hidden': true },
-          h('i', { style: { width: clamp(monthlyPercent, 0, 100) + '%' } })),
+        h('span', { className: 'ockg-month-bar', key: 'bar', 'data-tone': toneOf(monthlyPercent) },
+          h('i', { style: { width: clamp(monthlyPercent, 0, 100) + '%' } }),
+          monthlyElapsed === null ? null : h('em', {
+            key: 'tick',
+            className: 'ockg-bar-tick',
+            style: { left: clamp(monthlyElapsed, 0, 100) + '%' },
+            title: '月额度时间进度：已过 ' + Math.round(monthlyElapsed) + '%',
+          })),
       ])
       : null,
     h('span', { className: 'ockg-actions', key: 'actions' },
@@ -506,7 +559,7 @@ function OpenCodeGoKeysPage() {
       h('span', { key: 's2', className: 'ockg-sep' }, '·'),
       h('a', { key: 'console', href: 'https://opencode.ai/console', target: '_blank', rel: 'noreferrer' }, 'OpenCode 控制台'),
     ]),
-    h('p', { className: 'ockg-hint', key: 'foot' }, '按「最满的那个限额」（5h / 周 / 月里已用百分比最高的）从少到多排序，大号字就是它；旁边的小号「月」是月额度（没显示就说明最满的本来就是月）。点任意一行切到该 Key（同时同步 Claude Code / Codex / Pi 的 Key，新会话生效）；点名字可原地改名。'),
+    h('p', { className: 'ockg-hint', key: 'foot' }, '按「最满的那个限额」（5h / 周 / 月里已用百分比最高的）从少到多排序，大号字就是它；条形里的白线是时间进度，数字下面的「已过 x% · 偏快/正常/偏慢」是窗口时间过了多少；旁边的小号「月」是月额度（没显示就说明最满的本来就是月）。点任意一行切到该 Key（同时同步 Claude Code / Codex / Pi 的 Key，新会话生效）；点名字可原地改名。'),
   ])
 }
 
