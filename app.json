@@ -3,10 +3,32 @@
   "version": "0.14.1",
   "displayName": "OpenCode Go Keys",
   "description": "Hold several OpenCode Go API keys, read each key's 5-hour, weekly and monthly quota with its time-progress pace, and switch the key Claude Code, Codex and Pi spend — one click on the row.",
-  "author": "local",
+  "author": "lizepeng",
   "license": "MIT",
   "minKiroCrewVersion": "0.13.0",
   "defaultEnabled": false,
+  "iconPath": "assets/icon.png",
+  "screenshots": [
+    "docs/preview-desktop.png",
+    "docs/preview-states.png",
+    "docs/pacebar-legend.png"
+  ],
+  "highlights": [
+    "Monthly Pool verdict card compares total monthly quota used against elapsed time to tell you whether to add another key",
+    "Single layered left-to-right progress bar (quota vs. time, shorter on top) sorted from most headroom to full",
+    "One-click row switch atomically syncs Claude Code, Codex, and Pi credentials with automatic backup and foreign-key protection",
+    "Quick-switch banner when the active key nears capacity, plus inline rename and masked key previews"
+  ],
+  "links": [
+    {
+      "label": "GitHub",
+      "url": "https://github.com/lizepeng/kirocrew-opencode-go-pool"
+    },
+    {
+      "label": "DSH Plugin",
+      "url": "https://github.com/lizepeng/dsh-opencode-go-pool"
+    }
+  ],
   "platform": {
     "os": [
       "macos",
@@ -40,9 +62,10 @@
     "network": true
   },
   "tags": [
+    "developer-tools",
     "opencode",
     "usage",
     "keys",
-    "balance"
+    "quota"
   ]
 }

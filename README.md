@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="./assets/icon.png" width="76" height="76" alt="OpenCode Go Pool Icon" />
+
 # OpenCode Go Pool — Kiro Crew App
 
 **Hold a pool of OpenCode Go API keys, know whether to add a key and which key to use now, and switch Claude Code, Codex & Pi in one click.**
