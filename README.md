@@ -60,55 +60,44 @@ kirocrew app enable opencode-go-keys
 
 ## Using it
 
-The page answers one question — *which key has room left?* — and makes switching it
-a single click anywhere on the row.
+The page is built around two questions — *should I add another key?* and *which
+key should I use right now?* — and switches the active key with a single click
+anywhere on a row.
 
-**Which key can I still use?** A key is only as usable as its *fullest* window: the
-5-hour, weekly and monthly quotas are three separate limits, so whichever of the
-three has the highest used percentage is the one that will stop you. Each key row
-therefore shows just that number — the window label and its used percentage, with a
-small bar and a colour (green < 70, amber 70–90, red ≥ 90) — and the list is sorted
-**ascending by it**: the top row is the key with the most headroom, the bottom row
-is closest to running out.
+**Should I add another key?** The **Monthly Pool** card sits right above the key
+list. It sums monthly quota used and monthly time elapsed across all keys
+(`ratio = sum(monthly_used) / sum(monthly_elapsed)`) to estimate how many days
+the pool will last at the current pace versus when the next key's monthly window
+resets, giving a direct verdict (`不用加 Key` / `暂不用加（略紧）` / `建议加 X 把 Key`),
+remaining capacity in keys (`月池剩 2.1 / 6 把`), and two parallel left-to-right
+bars (top = pool monthly quota used, bottom = pool monthly time elapsed).
 
-**Should I add another key?** That is a monthly-budget question, so the monthly
-limit is exposed separately: a row whose bottleneck is the weekly limit (say `周 93%`)
-also carries a smaller `月 46%` reading on its right — when no `月` reading is shown,
-the monthly quota *is* the fullest window and the big number is already it. Under
-the list a one-line total sums the monthly budget across all keys: remaining points
-(`剩 62 / 300 点`), how much is used, and which key's monthly quota refills first.
-The full three-window breakdown with reset times is in the row's tooltip.
+**Which key can I still use?** A key is only as usable as its *fullest* window
+(`5h`, `周`, or `月`). The list is sorted **ascending by fullest-window usage**,
+so the key with the most headroom is always at the top and exhausted keys dim at
+the bottom. When the active key is nearly full (`≥ 85%`) and a much freer key is
+available, a one-click switch banner appears above the list.
 
-**Is quota being used faster than time is passing?** Each bar carries a thin white
-tick at that window's elapsed share, and under the fullest-window number a small
-line reads e.g. `已过 94% · 正常` — time progress (`已过 x%`) plus the pace verdict
-(`偏快` / `正常` / `偏慢` / `刚开始`; the tooltip has the projection, e.g.
-`偏快 · 会提前用满` or `正常 · 预计 95`). The monthly reading's bar carries the same
-tick; its tooltip shows elapsed% and reset time, and the row tooltip lists elapsed
-time + reset time for all three windows.
+**Quota progress vs. time progress (unambiguous left-to-right):** Every meter —
+both in the Monthly Pool card and on each key row — uses **two parallel
+left-to-right bars**: the thicker coloured top bar is quota used (`0 → 100%`)
+and the thinner neutral bottom bar is elapsed time (`0 → 100%`). When the top
+bar extends past the bottom bar, usage is outpacing time. Full three-window
+breakdowns and reset timestamps remain in each row's tooltip.
 
-- **Top card** — one line per harness: `Claude Code <key>`, `Codex <key>`,
-  `Pi <key>`. Each names the key that harness really holds (no secret shown),
-  styled exactly like the key names below. A red `未同步` badge appears only when a
-  harness holds a different key from the app's selection; `未配置` means the harness
-  has no OpenCode Go key yet (click any key row to write one). If Codex's
-  `model_provider` was changed away from `opencode-go`, its row says so and the
-  plugin leaves that choice alone.
-- **Key rows**, one line each: a fixed-width name column, the masked secret, a
-  `使用中` badge on the active key, then the fullest-window reading (`周 90%` = the
-  weekly quota is the one most used, at 90%) with a 3px bar (fill = used, white
-  tick = time progress) and a small line `已过 94% · 正常` (elapsed share + pace
-  verdict), a smaller `月 46%` (with its own time tick) when the monthly quota is
-  not the bottleneck, and `⋯`.
+- **Harness card** — one line per harness: `Claude Code <key>`, `Codex <key>`,
+  `Pi <key>`. Each names the key that harness really holds (no secret shown). A
+  red `未同步` badge appears only when a harness holds a different key from the
+  app's selection; `未配置` means the harness has no OpenCode Go key yet.
+- **Key rows** — clean non-wrapping rows on both desktop and mobile: on the left,
+  key name + `使用中` badge and a concise reset line (e.g. `周已满 · 2h 后重置 · 月已用 50%`
+  or `月 · 明天 10:50 重置`); on the right, the headline usage (`已用 8%` / `已满`),
+  the dual left-to-right quota/time bars, and `⋯` (which reveals the masked key
+  preview and one-step delete confirmation).
 - **Click anywhere on a row** to switch to that key; the app selection and the
   credential of every harness (Claude Code, Codex, Pi) change together — the next
-  session each CLI starts spends the new key. There is no separate switch button,
-  so the columns stay aligned. Rows are ordered by the fullest-window number, so
-  switching to the top row is always the safe pick.
-- **Click the name** to rename in place (Enter saves, Escape cancels); `⋯` holds
-  delete, one confirmation step.
-- Under 560px the row folds to two lines if needed, so the same page works on a
-  phone.
+  session each CLI starts spends the new key.
+- **Click the name** to rename in place (Enter saves, Escape cancels).
 
 ## What it does *not* touch
 

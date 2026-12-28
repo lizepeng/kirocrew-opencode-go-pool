@@ -6,15 +6,17 @@
  * Everything the page shows comes from this app's own routes under
  * `/api/apps/opencode-go-keys`.
  *
- * One question drives the layout: which key has room left, and switching to it
- * costs nothing. So the top card names the key Claude Code is actually spending
- * on the top card, and every key is a single table-like row
- * — fixed name column, masked secret, badges, three window chips — that the
- * whole row switches, with the name itself editable in place.
+ * Two questions drive the layout:
+ *   1. Should I add another key?  — answered by the top Monthly Pool card,
+ *      which compares total monthly quota used against total monthly time
+ *      elapsed across all keys using two parallel left-to-right bars.
+ *   2. Which key should I use now? — answered by the key list sorted from most
+ *      headroom to full, where each row pairs its fullest window's used bar
+ *      with a parallel elapsed-time bar (both left-to-right) and reset timing.
  */
 import * as React from 'react'
 import {
-  h, call, paceOf, paceLabel, toneOf, fmtStamp, clamp, POLL_MS,
+  h, call, paceOf, paceLabel, fmtStamp, clamp, POLL_MS,
 } from './shared.mjs'
 
 // ── styling ─────────────────────────────────────────────────────────────────
@@ -22,13 +24,15 @@ const CSS = `
 .ockg-page{box-sizing:border-box;display:flex;flex-direction:column;gap:10px;width:100%;max-width:720px;padding:18px 20px 28px;margin:0 auto;color:var(--dsw-alias-label-primary,inherit);font-family:inherit}
 .ockg-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ockg-title{font-size:16px;line-height:22px;font-weight:600;margin:0}
-.ockg-hint{margin:0;font-size:11px;line-height:16px;opacity:.6}
-.ockg-links{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11px;opacity:.65}
+.ockg-hint{margin:0;font-size:11.5px;line-height:16px;opacity:.62}
+.ockg-links{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11.5px;opacity:.65}
 .ockg-links a{color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
 .ockg-links a:hover{opacity:1;text-decoration-color:currentColor}
 .ockg-links .ockg-sep{opacity:.35}
 .ockg-spacer{flex:1 1 auto}
 .ockg-card{box-sizing:border-box;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1,#34353c);border-radius:10px;background:var(--dsw-alias-bg-layer-1,#202127)}
+.ockg-card[data-tone="danger"]{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary,#f85149) 45%,var(--dsw-alias-border-l1,#34353c));background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#f85149) 6%,var(--dsw-alias-bg-layer-1,#202127))}
+.ockg-card[data-tone="warn"]{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d29922) 38%,var(--dsw-alias-border-l1,#34353c))}
 .ockg-btn{height:26px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l2,#43444c);border-radius:7px;background:var(--dsw-alias-bg-layer-2,#2a2b32);color:inherit;font-family:inherit;font-size:12px;line-height:1;cursor:pointer;white-space:nowrap}
 .ockg-btn:hover:not(:disabled){border-color:var(--dsw-alias-label-secondary,#a2a4ad)}
 .ockg-btn:disabled{opacity:.45;cursor:default}
@@ -36,82 +40,78 @@ const CSS = `
 .ockg-btn[data-kind="ghost"]{background:transparent;border-color:transparent;padding:0 6px;opacity:.7}
 .ockg-btn[data-kind="ghost"]:hover{opacity:1}
 .ockg-btn[data-kind="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
-.ockg-badge{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:999px;font-size:10.5px;line-height:1;background:var(--dsw-alias-bg-layer-2,#2a2b32);opacity:.85;white-space:nowrap}
+.ockg-badge{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:999px;font-size:10.5px;line-height:1;background:var(--dsw-alias-bg-layer-2,#2a2b32);opacity:.85;white-space:nowrap;flex:0 0 auto}
 .ockg-badge[data-tone="active"]{color:var(--dsw-alias-state-success-primary,#3fb950);background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#3fb950) 16%,transparent);opacity:1}
 .ockg-badge[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149);background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#f85149) 14%,transparent);opacity:1}
-.ockg-mask{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;opacity:.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ockg-mask{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ockg-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:26px}
-.ockg-line+.ockg-line{margin-top:6px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--dsw-alias-border-l1,#34353c) 60%,transparent)}
-.ockg-label{font-size:11px;line-height:1;opacity:.55;white-space:nowrap}
 .ockg-strong{font-size:12.5px;line-height:17px;font-weight:600}
 .ockg-harness{display:flex;align-items:center;gap:8px;min-height:22px;flex-wrap:wrap}
 .ockg-harness+.ockg-harness{margin-top:2px}
 .ockg-harness-name{flex:0 0 92px;font-size:12.5px;line-height:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ockg-money{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* Monthly pool decision card */
+.ockg-pool-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ockg-pool-verdict{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;line-height:18px;font-weight:600}
+.ockg-dot{display:inline-block;width:7px;height:7px;border-radius:999px;flex:0 0 auto;background:var(--dsw-alias-state-idle-primary,#70727a)}
+.ockg-dot[data-tone="ok"]{background:var(--dsw-alias-state-success-primary,#3fb950)}
+.ockg-dot[data-tone="warn"]{background:var(--dsw-alias-state-warn-primary,#d29922)}
+.ockg-dot[data-tone="danger"]{background:var(--dsw-alias-state-error-primary,#f85149)}
+.ockg-pool-verdict[data-tone="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}
+.ockg-pool-verdict[data-tone="warn"]{color:var(--dsw-alias-state-warn-primary,#d29922)}
+.ockg-pool-verdict[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
+.ockg-pool-cap{font-size:12px;line-height:16px;color:var(--dsw-alias-label-secondary,#a2a4ad);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ockg-pool-cap b{color:var(--dsw-alias-label-primary,inherit);font-weight:600}
+.ockg-pool-sub{margin:6px 0 0;font-size:11.5px;line-height:16px;color:var(--dsw-alias-label-secondary,#a2a4ad)}
+
+/* Dual parallel L->R progress bars (top = quota used, bottom = time elapsed) */
+.ockg-bars{display:flex;flex-direction:column;gap:3px;width:100%}
+.ockg-bars[data-size="lg"]{gap:4px;margin-top:8px}
+.ockg-track{position:relative;display:block;width:100%;height:4px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-secondary,#a2a4ad) 18%,transparent);overflow:hidden}
+.ockg-bars[data-size="lg"] .ockg-track{height:5px}
+.ockg-track[data-role="time"]{height:2.5px}
+.ockg-bars[data-size="lg"] .ockg-track[data-role="time"]{height:3px}
+.ockg-track>i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;transition:width .25s ease;background:var(--dsw-alias-state-success-primary,#3fb950)}
+.ockg-track[data-tone="warn"]>i{background:var(--dsw-alias-state-warn-primary,#d29922)}
+.ockg-track[data-tone="danger"]>i{background:var(--dsw-alias-state-error-primary,#f85149)}
+.ockg-track[data-tone="idle"]>i{background:var(--dsw-alias-state-idle-primary,#70727a)}
+.ockg-track[data-role="time"]>i{background:color-mix(in srgb,var(--dsw-alias-label-primary,#e9eaee) 55%,transparent)}
+
+/* Quick switch recommendation bar */
+.ockg-suggest{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#5b8cff) 35%,var(--dsw-alias-border-l1,#34353c));border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-brand-primary,#5b8cff) 8%,var(--dsw-alias-bg-layer-1,#202127));font-size:12px;line-height:16px}
+.ockg-suggest-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Key list rows: never wrap randomly; menu expands cleanly underneath */
 .ockg-rows{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1,#34353c);border-radius:10px;background:var(--dsw-alias-bg-layer-1,#202127);overflow:hidden}
-.ockg-key{display:flex;align-items:center;gap:8px;padding:7px 10px;flex-wrap:wrap;cursor:pointer}
+.ockg-key{display:flex;flex-direction:column;cursor:pointer}
 .ockg-key+.ockg-key{border-top:1px solid color-mix(in srgb,var(--dsw-alias-border-l1,#34353c) 55%,transparent)}
 .ockg-key:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#e9eaee) 4%,transparent)}
 .ockg-key[data-active="1"]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#3fb950) 7%,transparent);box-shadow:inset 3px 0 0 var(--dsw-alias-state-success-primary,#3fb950);cursor:default}
-.ockg-name-cell{flex:0 0 92px;min-width:0;display:flex;align-items:center}
-.ockg-key-name{box-sizing:border-box;width:100%;font-size:12.5px;line-height:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px;padding:0 2px;margin-left:-2px}
+.ockg-key[data-dead="1"] .ockg-key-main{opacity:.52}
+.ockg-key-main{display:flex;align-items:center;gap:10px;padding:8px 10px;flex-wrap:nowrap;min-width:0}
+.ockg-key-id{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ockg-key-head{display:flex;align-items:center;gap:6px;min-width:0}
+.ockg-key-name{box-sizing:border-box;max-width:100%;font-size:13px;line-height:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px;padding:0 2px;margin-left:-2px}
 .ockg-key-name:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#e9eaee) 8%,transparent)}
-.ockg-rename{box-sizing:border-box;width:100%;height:22px;padding:0 4px;border:1px solid var(--dsw-alias-brand-primary,#5b8cff);border-radius:4px;background:var(--dsw-alias-bg-base,#17181b);color:inherit;font-family:inherit;font-size:12.5px;font-weight:600}
-.ockg-mask-cell{flex:0 0 108px;min-width:0}
-.ockg-badges{display:flex;align-items:center;gap:4px;flex:0 0 auto;min-width:0}
-.ockg-worst{display:flex;flex-direction:column;gap:4px;width:86px;margin-left:auto;flex:0 0 auto}
-.ockg-month{display:flex;flex-direction:column;gap:4px;width:42px;flex:0 0 auto}
-.ockg-month-line{display:flex;align-items:baseline;justify-content:flex-end;gap:3px}
-.ockg-month-label{font-size:10px;line-height:1;opacity:.55}
-.ockg-month-value{font-size:14px;line-height:14px;font-weight:600;font-variant-numeric:tabular-nums}
-.ockg-month-value[data-tone="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}
-.ockg-month-value[data-tone="warn"]{color:var(--dsw-alias-state-warn-primary,#d29922)}
-.ockg-month-value[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
-.ockg-month-value[data-tone="idle"]{opacity:.6}
-.ockg-month-pct{font-size:10px;line-height:1;opacity:.5}
-.ockg-month-bar{position:relative;display:block;height:2px;border-radius:1px;background:color-mix(in srgb,var(--dsw-alias-label-secondary,#a2a4ad) 18%,transparent);overflow:visible}
-.ockg-month-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:1px;background:var(--dsw-alias-state-success-primary,#3fb950)}
-.ockg-month-bar[data-tone="warn"]>i{background:var(--dsw-alias-state-warn-primary,#d29922)}
-.ockg-month-bar[data-tone="danger"]>i{background:var(--dsw-alias-state-error-primary,#f85149)}
-.ockg-month-bar[data-tone="idle"]>i{background:var(--dsw-alias-state-idle-primary,#70727a)}
-.ockg-pool{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin:0;font-size:11.5px;line-height:16px;opacity:.8}
-.ockg-pool b{font-weight:600}
-.ockg-worst-line{display:flex;align-items:baseline;justify-content:flex-end;gap:5px}
-.ockg-worst-label{font-size:11px;line-height:1;opacity:.6}
-.ockg-worst-value{font-size:20px;line-height:20px;font-weight:700;font-variant-numeric:tabular-nums}
-.ockg-worst-value[data-tone="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}
-.ockg-worst-value[data-tone="warn"]{color:var(--dsw-alias-state-warn-primary,#d29922)}
-.ockg-worst-value[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
-.ockg-worst-value[data-tone="idle"]{opacity:.6}
-.ockg-worst-pct{font-size:11px;line-height:1;opacity:.55;margin-left:-5px}
-.ockg-worst-bar{position:relative;display:block;height:3px;border-radius:2px;background:color-mix(in srgb,var(--dsw-alias-label-secondary,#a2a4ad) 18%,transparent);overflow:visible}
-.ockg-worst-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--dsw-alias-state-success-primary,#3fb950);transition:width .3s ease}
-.ockg-worst-bar[data-tone="warn"]>i{background:var(--dsw-alias-state-warn-primary,#d29922)}
-.ockg-worst-bar[data-tone="danger"]>i{background:var(--dsw-alias-state-error-primary,#f85149)}
-.ockg-worst-bar[data-tone="idle"]>i{background:var(--dsw-alias-state-idle-primary,#70727a)}
-.ockg-bar-tick{position:absolute;top:-2px;bottom:-2px;width:1.5px;margin-left:-0.75px;border-radius:1px;background:var(--dsw-alias-label-primary,#e9eaee);opacity:.8;pointer-events:none}
-.ockg-month-bar .ockg-bar-tick{top:-1px;bottom:-1px;opacity:.65}
-.ockg-pace{font-size:10px;line-height:14px;text-align:right;white-space:nowrap;color:var(--dsw-alias-label-secondary,#a2a4ad);font-variant-numeric:tabular-nums}
-.ockg-pace-verdict{font-weight:600}
-.ockg-pace-verdict[data-tone="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}
-.ockg-pace-verdict[data-tone="warn"]{color:var(--dsw-alias-state-warn-primary,#d29922)}
-.ockg-pace-verdict[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
-.ockg-pace-verdict[data-tone="muted"]{opacity:.8}
-.ockg-pace-verdict[data-tone="idle"]{opacity:.7}
-.ockg-actions{flex:0 0 auto;margin-left:6px}
-.ockg-edit{width:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed color-mix(in srgb,var(--dsw-alias-border-l1,#34353c) 70%,transparent)}
+.ockg-rename{box-sizing:border-box;width:100%;max-width:160px;height:22px;padding:0 4px;border:1px solid var(--dsw-alias-brand-primary,#5b8cff);border-radius:4px;background:var(--dsw-alias-bg-base,#17181b);color:inherit;font-family:inherit;font-size:12.5px;font-weight:600}
+.ockg-key-sub{font-size:11.5px;line-height:15px;color:var(--dsw-alias-label-secondary,#a2a4ad);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ockg-key-right{flex:0 0 auto;display:flex;align-items:center;gap:6px}
+.ockg-meter{width:92px;display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:0 0 auto}
+.ockg-meter-val{font-size:13px;line-height:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ockg-meter-val[data-tone="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}
+.ockg-meter-val[data-tone="warn"]{color:var(--dsw-alias-state-warn-primary,#d29922)}
+.ockg-meter-val[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#f85149)}
+.ockg-meter-val[data-tone="idle"]{opacity:.55}
+.ockg-actions{flex:0 0 auto}
+.ockg-edit{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-top:1px dashed color-mix(in srgb,var(--dsw-alias-border-l1,#34353c) 70%,transparent)}
 .ockg-input{box-sizing:border-box;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l1,#34353c);border-radius:6px;background:var(--dsw-alias-bg-base,#17181b);color:inherit;font-family:inherit;font-size:12px;min-width:0}
 .ockg-msg{margin:0;font-size:11.5px;line-height:16px}
 .ockg-msg[data-tone="error"]{color:var(--dsw-alias-state-error-primary,#f85149)}
 .ockg-msg[data-tone="ok"]{color:var(--dsw-alias-state-success-primary,#3fb950)}
 @media (max-width:560px){
   .ockg-page{padding:14px 14px 24px;gap:8px}
-  .ockg-key{gap:6px 6px;padding:8px 9px}
-  .ockg-name-cell{flex:0 0 auto;min-width:56px;max-width:46%}
-  .ockg-mask-cell{flex:1 1 auto;min-width:0}
-  .ockg-badges{flex:0 0 auto}
-  .ockg-actions{margin-left:0}
-  .ockg-worst{margin-left:auto}
+  .ockg-key-main{gap:8px;padding:8px 9px}
+  .ockg-meter{width:84px}
 }
 `
 
@@ -129,9 +129,10 @@ function useStyles() {
   }, [])
 }
 
-// ── the number that decides: the fullest of a key's three windows ───────────
+// ── window & time helpers ───────────────────────────────────────────────────
 const WINDOW_KINDS = ['rolling', 'weekly', 'monthly']
 const WINDOW_LABELS = { rolling: '5h', weekly: '周', monthly: '月' }
+const DAY_MS = 86400_000
 
 function usedPercents(entry) {
   const usage = entry.usage || {}
@@ -150,11 +151,45 @@ function worstWindow(entry) {
     const window = usage[kind]
     if (window && typeof window.percent === 'number' && Number.isFinite(window.percent)) {
       if (worst === null || window.percent > worst.percent) {
-        worst = { kind, label: WINDOW_LABELS[kind], percent: window.percent }
+        worst = { kind, label: WINDOW_LABELS[kind], percent: window.percent, resetsAt: window.resetsAt || '' }
       }
     }
   }
   return worst
+}
+
+// Color reflects BOTH how full the quota is AND whether usage is ahead of time.
+function meterTone(used, elapsed) {
+  if (typeof used !== 'number' || !Number.isFinite(used)) return 'idle'
+  if (used >= 100) return 'danger'
+  if (used >= 90) return (elapsed !== null && used <= elapsed) ? 'warn' : 'danger'
+  if (used >= 70) return (elapsed !== null && used <= elapsed - 10) ? 'ok' : 'warn'
+  if (elapsed !== null && elapsed >= 5 && used > elapsed + 15) return 'warn'
+  return 'ok'
+}
+
+// Human-friendly relative countdown for a reset timestamp.
+function fmtCountdown(iso, nowMs) {
+  if (!iso) return ''
+  const at = Date.parse(iso)
+  if (!Number.isFinite(at)) return ''
+  const diff = at - nowMs
+  if (diff <= 60_000) return '即将重置'
+  const mins = Math.round(diff / 60_000)
+  if (mins < 60) return mins + 'm 后重置'
+  const hours = diff / 3600_000
+  if (hours < 12) return Math.round(hours) + 'h 后重置'
+  const nowDate = new Date(nowMs)
+  const target = new Date(at)
+  const pad = (n) => String(n).padStart(2, '0')
+  const hhmm = pad(target.getHours()) + ':' + pad(target.getMinutes())
+  const startToday = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate()).getTime()
+  const startTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime()
+  const dayDiff = Math.round((startTarget - startToday) / DAY_MS)
+  if (dayDiff === 0) return '今天 ' + hhmm + ' 重置'
+  if (dayDiff === 1) return '明天 ' + hhmm + ' 重置'
+  if (dayDiff === 2) return '后天 ' + hhmm + ' 重置'
+  return Math.max(1, Math.round(diff / DAY_MS)) + ' 天后重置'
 }
 
 // A key is only as usable as its fullest window: compare the descending list
@@ -180,28 +215,79 @@ function orderedKeys(keys) {
     .map((item) => item.entry)
 }
 
-// The monthly window is the long-run budget: how much of it is left across all
-// keys, and which key refills first. (Per-key monthly readings are on the rows.)
-function monthlyPool(keys) {
-  let used = 0
+// Monthly pool health: combines total remaining monthly capacity with total
+// monthly elapsed time across all keys to answer "should I add another key?".
+function monthlyPool(keys, nowMs) {
+  let usedKeys = 0
   let count = 0
   let missing = 0
+  let elapsedCycles = 0
+  let elapsedCount = 0
   let earliest = null
   for (const entry of keys) {
     const month = (entry.usage || {}).monthly
     if (month && typeof month.percent === 'number' && Number.isFinite(month.percent)) {
-      used += month.percent
+      usedKeys += clamp(month.percent, 0, 100) / 100
       count += 1
+      const pace = paceOf('monthly', month, nowMs)
+      if (pace !== null && pace.elapsed !== null) {
+        elapsedCycles += clamp(pace.elapsed, 0, 100) / 100
+        elapsedCount += 1
+      }
       const at = typeof month.resetsAt === 'string' ? Date.parse(month.resetsAt) : NaN
       if (Number.isFinite(at) && (earliest === null || at < earliest.at)) {
-        earliest = { at, label: entry.label || entry.id }
+        earliest = { at, iso: month.resetsAt, label: entry.label || entry.id, daysLeft: Math.max(0, (at - nowMs) / DAY_MS) }
       }
     } else {
       missing += 1
     }
   }
   if (count === 0) return null
-  return { used: Math.round(used), capacity: count * 100, remaining: Math.round(count * 100 - used), earliest, missing }
+  const remKeys = Math.max(0, count - usedKeys)
+  const usedPct = clamp((usedKeys / count) * 100, 0, 100)
+  const elapsedPct = elapsedCount > 0 ? clamp((elapsedCycles / elapsedCount) * 100, 0, 100) : null
+  const ratio = elapsedCycles >= 0.25 ? usedKeys / elapsedCycles : null
+  const dailyBurn = ratio !== null ? (count * ratio) / 30 : null
+  const daysLeft = dailyBurn !== null && dailyBurn > 0.001 ? remKeys / dailyBurn : null
+  const extraNeeded = ratio !== null ? Math.max(1, Math.ceil(count * ratio) - count) : 1
+
+  let tone = 'ok'
+  let headline = '不用加 Key'
+  const runsOutBeforeRefill = daysLeft !== null && earliest !== null && daysLeft < earliest.daysLeft
+  const aheadOfTime = elapsedPct !== null && usedPct > elapsedPct
+  if (runsOutBeforeRefill || (ratio !== null && ratio >= 1.25 && aheadOfTime) || (remKeys < 0.5 && (earliest === null || earliest.daysLeft > 1))) {
+    tone = 'danger'
+    headline = ratio !== null && ratio > 1 ? '建议加 ' + extraNeeded + ' 把 Key' : '建议加 Key'
+  } else if ((ratio !== null && ratio >= 1.08 && aheadOfTime) || (remKeys < 1.0 && (earliest === null || earliest.daysLeft > 1))) {
+    tone = 'warn'
+    headline = '暂不用加（略紧）'
+  }
+
+  return {
+    count,
+    remKeys,
+    usedKeys,
+    usedPct,
+    elapsedPct,
+    ratio,
+    daysLeft,
+    earliest,
+    missing,
+    tone,
+    headline,
+  }
+}
+
+// ── shared dual-bar renderer (both L->R: top = quota used, bottom = time) ──
+function DualBars(props) {
+  return h('div', { className: 'ockg-bars', 'data-size': props.size || 'sm', title: props.title || '' }, [
+    h('span', { className: 'ockg-track', key: 'used', 'data-tone': props.tone || 'ok' },
+      h('i', { style: { width: clamp(props.used, 0, 100) + '%' } })),
+    props.elapsed === null || props.elapsed === undefined
+      ? null
+      : h('span', { className: 'ockg-track', key: 'time', 'data-role': 'time' },
+        h('i', { style: { width: clamp(props.elapsed, 0, 100) + '%' } })),
+  ])
 }
 
 // ── what each harness is spending right now ─────────────────────────────────
@@ -236,7 +322,56 @@ function SummaryCard(props) {
   ])
 }
 
-// ── one key row: fixed name column, masked secret, badges, chips ────────────
+// ── top decision card: should I add another key? ────────────────────────────
+function MonthlyPoolCard(props) {
+  const pool = props.pool
+  if (pool === null) return null
+  const now = props.now
+  const subParts = []
+  if (pool.daysLeft !== null) {
+    const daysText = pool.daysLeft >= 30
+      ? '30+ 天'
+      : (pool.daysLeft < 1 ? '不足 1 天' : '约 ' + Math.round(pool.daysLeft) + ' 天')
+    subParts.push('按当前速度可撑 ' + daysText)
+  }
+  if (pool.earliest !== null) {
+    const cd = fmtCountdown(pool.earliest.iso, now)
+    const when = cd ? cd.replace(/重置$/, '') : fmtStamp(pool.earliest.iso)
+    subParts.push('下次回血 ' + when + '（' + pool.earliest.label + '）')
+  }
+  if (pool.missing > 0) {
+    subParts.push(String(pool.missing) + ' 把暂无月用量')
+  }
+  const barTitle = '全池月已用 ' + Math.round(pool.usedPct) + '%'
+    + (pool.elapsedPct !== null ? ' · 已过月时间 ' + Math.round(pool.elapsedPct) + '%' : '')
+    + (pool.ratio !== null ? ' · 消耗速率 ' + pool.ratio.toFixed(2) + 'x' : '')
+  return h('div', { className: 'ockg-card', 'data-tone': pool.tone }, [
+    h('div', { className: 'ockg-pool-head', key: 'head' }, [
+      h('span', { className: 'ockg-pool-verdict', key: 'v', 'data-tone': pool.tone }, [
+        h('span', { className: 'ockg-dot', key: 'd', 'data-tone': pool.tone }),
+        pool.headline,
+      ]),
+      h('span', { className: 'ockg-pool-cap', key: 'c' }, [
+        '月池剩 ',
+        h('b', { key: 'n' }, pool.remKeys.toFixed(1)),
+        ' / ' + String(pool.count) + ' 把',
+      ]),
+    ]),
+    h(DualBars, {
+      key: 'bars',
+      size: 'lg',
+      used: pool.usedPct,
+      elapsed: pool.elapsedPct,
+      tone: pool.tone,
+      title: barTitle,
+    }),
+    subParts.length > 0
+      ? h('p', { className: 'ockg-pool-sub', key: 'sub' }, subParts.join(' · '))
+      : null,
+  ])
+}
+
+// ── one key row: name + reset info on left, used% + dual L->R bars on right ─
 function KeyRow(props) {
   const entry = props.entry
   const [renaming, setRenaming] = React.useState(false)
@@ -256,26 +391,45 @@ function KeyRow(props) {
     const bits = [elapsed, reset ? reset + ' 重置' : ''].filter((part) => part !== '')
     return WINDOW_LABELS[kind] + ' ' + percent + (bits.length > 0 ? '（' + bits.join(' · ') + '）' : '')
   }).join(' · ')
-  const monthly = usage.monthly
-  const monthlyPercent = monthly && typeof monthly.percent === 'number' && Number.isFinite(monthly.percent) ? monthly.percent : null
-  const showMonthly = monthlyPercent !== null && worst !== null && worst.kind !== 'monthly'
-  // Time progress of the two readings on the row: the fullest window's bar gets
-  // a tick at its elapsed share plus a visible "已过 x% · 节奏" line; the monthly
-  // bar gets the same tick so a month that is nearly over reads at a glance.
+
   const worstPace = worst === null ? null : paceOf(worst.kind, usage[worst.kind], now)
   const worstElapsed = worstPace !== null && worstPace.elapsed !== null ? worstPace.elapsed : null
   const worstPaceLabel = worstPace === null ? null : paceLabel(worstPace)
-  const worstVerdict = worstPaceLabel === null || worstPaceLabel.text === '' ? '' : worstPaceLabel.text.split(' · ')[0]
-  const monthlyPace = monthlyPercent === null ? null : paceOf('monthly', monthly, now)
-  const monthlyElapsed = monthlyPace !== null && monthlyPace.elapsed !== null ? monthlyPace.elapsed : null
+  const dead = worst !== null && worst.percent >= 100
+  const tone = worst === null ? 'idle' : meterTone(worst.percent, worstElapsed)
+
+  const monthly = usage.monthly
+  const monthlyPercent = monthly && typeof monthly.percent === 'number' && Number.isFinite(monthly.percent) ? monthly.percent : null
+
+  let subText = ''
+  if (worst !== null) {
+    const cd = fmtCountdown(worst.resetsAt, now)
+    const head = worst.label + (dead ? '已满' : '')
+    const parts = [head, cd].filter((part) => part !== '')
+    if (worst.kind !== 'monthly' && monthlyPercent !== null) {
+      parts.push('月已用 ' + Math.round(monthlyPercent) + '%')
+    }
+    subText = parts.join(' · ')
+  } else if (entry.usageError) {
+    subText = entry.usageError
+  }
+
   const commit = () => {
     setRenaming(false)
     const next = label.trim()
     if (next !== '' && next !== (entry.label || '')) props.onRename(entry.id, next)
   }
+
+  const meterTitle = (worst === null ? '还没有用量数据'
+    : '最满限额：' + worst.label + '已用 ' + Math.round(worst.percent) + '%'
+      + (worstElapsed === null ? '' : ' · 已过时间 ' + Math.round(worstElapsed) + '%')
+      + (worstPaceLabel !== null && worstPaceLabel.text !== '' ? ' · ' + worstPaceLabel.text : ''))
+    + ' · 三个限额：' + breakdown
+
   return h('div', {
     className: 'ockg-key',
     'data-active': entry.active ? '1' : '0',
+    'data-dead': dead ? '1' : '0',
     onClick: () => { if (menu || renaming) return; if (!entry.active) props.onUse(entry.id) },
     title: entry.active ? '正在使用' : '点击切换到这把 Key',
     onKeyDown: (event) => {
@@ -287,106 +441,66 @@ function KeyRow(props) {
     role: 'button',
     tabIndex: entry.active ? -1 : 0,
   }, [
-    h('span', { className: 'ockg-name-cell', key: 'name-cell' }, renaming
-      ? h('input', {
-        className: 'ockg-rename', value: label, autoFocus: true,
-        onClick: (event) => event.stopPropagation(),
-        onChange: (event) => setLabel(event.target.value),
-        onBlur: commit,
-        onKeyDown: (event) => {
-          event.stopPropagation()
-          if (event.key === 'Enter') commit()
-          if (event.key === 'Escape') { setLabel(entry.label || ''); setRenaming(false) }
-        },
-      })
-      : h('span', {
-        className: 'ockg-key-name',
-        title: '点一下改名',
-        onClick: (event) => { event.stopPropagation(); if (entry.active) { setRenaming(true) } else { setRenaming(true) } },
-      }, entry.label || entry.id)),
-    h('span', { className: 'ockg-mask-cell', key: 'mask' }, h('span', { className: 'ockg-mask', title: entry.masked }, entry.masked || '')),
-    (entry.active || entry.usageError)
-      ? h('span', { className: 'ockg-badges', key: 'badges' }, [
-        entry.active ? h('span', { key: 'active', className: 'ockg-badge', 'data-tone': 'active' }, '使用中') : null,
-        entry.usageError ? h('span', { key: 'err', className: 'ockg-msg', 'data-tone': 'error', title: entry.usageError }, '无用量') : null,
-      ])
-      : null,
-    h('span', {
-      className: 'ockg-worst',
-      key: 'worst',
-      title: (worst === null ? '还没有用量数据'
-        : '最满的限额：' + worst.label + ' ' + Math.round(worst.percent) + '%'
-          + (worstElapsed === null ? '' : ' · 时间进度 ' + Math.round(worstElapsed) + '%（已过）')
-          + (worstPaceLabel !== null && worstPaceLabel.text !== '' ? ' · ' + worstPaceLabel.text : ''))
-        + ' · 三个限额：' + breakdown,
-    }, worst === null
-      ? h('span', { className: 'ockg-hint', style: { textAlign: 'right' } }, '--')
-      : [
-        h('span', { className: 'ockg-worst-line', key: 'line' }, [
-          h('span', { className: 'ockg-worst-label', key: 'label' }, worst.label),
-          h('span', { className: 'ockg-worst-value', key: 'value', 'data-tone': toneOf(worst.percent) }, String(Math.round(worst.percent))),
-          h('span', { className: 'ockg-worst-pct', key: 'pct' }, '%'),
+    h('div', { className: 'ockg-key-main', key: 'main' }, [
+      h('div', { className: 'ockg-key-id', key: 'id' }, [
+        h('div', { className: 'ockg-key-head', key: 'head' }, [
+          renaming
+            ? h('input', {
+              key: 'input',
+              className: 'ockg-rename', value: label, autoFocus: true,
+              onClick: (event) => event.stopPropagation(),
+              onChange: (event) => setLabel(event.target.value),
+              onBlur: commit,
+              onKeyDown: (event) => {
+                event.stopPropagation()
+                if (event.key === 'Enter') commit()
+                if (event.key === 'Escape') { setLabel(entry.label || ''); setRenaming(false) }
+              },
+            })
+            : h('span', {
+              key: 'name',
+              className: 'ockg-key-name',
+              title: '点一下改名' + (entry.masked ? ' · ' + entry.masked : ''),
+              onClick: (event) => { event.stopPropagation(); setRenaming(true) },
+            }, entry.label || entry.id),
+          entry.active ? h('span', { key: 'active', className: 'ockg-badge', 'data-tone': 'active' }, '使用中') : null,
+          entry.usageError ? h('span', { key: 'err', className: 'ockg-badge', 'data-tone': 'danger', title: entry.usageError }, '无用量') : null,
         ]),
-        h('span', { className: 'ockg-worst-bar', key: 'bar', 'data-tone': toneOf(worst.percent) },
-          h('i', { style: { width: clamp(worst.percent, 0, 100) + '%' } }),
-          worstElapsed === null ? null : h('em', {
-            key: 'tick',
-            className: 'ockg-bar-tick',
-            style: { left: clamp(worstElapsed, 0, 100) + '%' },
-            title: '时间进度：已过 ' + Math.round(worstElapsed) + '%',
-          })),
-        worstElapsed === null
-          ? null
-          : h('span', {
-            className: 'ockg-pace',
-            key: 'pace',
-            title: (worstPaceLabel !== null ? worstPaceLabel.text + ' · ' : '') + '窗口时间已过 ' + Math.round(worstElapsed) + '%',
-          }, [
-            '已过 ' + Math.round(worstElapsed) + '%',
-            worstVerdict === ''
-              ? null
-              : h('b', { key: 'v', className: 'ockg-pace-verdict', 'data-tone': worstPaceLabel.tone }, ' · ' + worstVerdict),
-          ]),
+        subText !== ''
+          ? h('span', { className: 'ockg-key-sub', key: 'sub', title: breakdown }, subText)
+          : null,
       ]),
-    showMonthly
-      ? h('span', {
-        className: 'ockg-month',
-        key: 'month',
-        title: '月额度 ' + Math.round(monthlyPercent) + '%'
-          + (monthlyElapsed === null ? '' : ' · 时间进度已过 ' + Math.round(monthlyElapsed) + '%')
-          + (monthly && typeof monthly.resetsAt === 'string' ? ' · ' + fmtStamp(monthly.resetsAt) + ' 重置' : '')
-          + (monthlyPace !== null && paceLabel(monthlyPace).text !== '' ? ' · ' + paceLabel(monthlyPace).text : '')
-          + (worst && worst.kind !== 'monthly' ? '（当前最满的是' + worst.label + '，但月额度是长期的总量）' : ''),
-      }, [
-        h('span', { className: 'ockg-month-line', key: 'line' }, [
-          h('span', { className: 'ockg-month-label', key: 'label' }, '月'),
-          h('span', { className: 'ockg-month-value', key: 'value', 'data-tone': toneOf(monthlyPercent) }, String(Math.round(monthlyPercent))),
-          h('span', { className: 'ockg-month-pct', key: 'pct' }, '%'),
-        ]),
-        h('span', { className: 'ockg-month-bar', key: 'bar', 'data-tone': toneOf(monthlyPercent) },
-          h('i', { style: { width: clamp(monthlyPercent, 0, 100) + '%' } }),
-          monthlyElapsed === null ? null : h('em', {
-            key: 'tick',
-            className: 'ockg-bar-tick',
-            style: { left: clamp(monthlyElapsed, 0, 100) + '%' },
-            title: '月额度时间进度：已过 ' + Math.round(monthlyElapsed) + '%',
-          })),
-      ])
-      : null,
-    h('span', { className: 'ockg-actions', key: 'actions' },
-      h('button', {
-        type: 'button', className: 'ockg-btn', 'data-kind': 'ghost', disabled: props.busy,
-        title: '删除', onClick: (event) => { event.stopPropagation(); setMenu(!menu); setConfirmDelete(false) },
-      }, '⋯')),
+      h('div', { className: 'ockg-key-right', key: 'right' }, [
+        h('div', { className: 'ockg-meter', key: 'meter', title: meterTitle }, worst === null
+          ? h('span', { className: 'ockg-meter-val', 'data-tone': 'idle' }, '--')
+          : [
+            h('span', { className: 'ockg-meter-val', key: 'val', 'data-tone': tone },
+              dead ? '已满' : '已用 ' + Math.round(worst.percent) + '%'),
+            h(DualBars, {
+              key: 'bars',
+              used: worst.percent,
+              elapsed: worstElapsed,
+              tone,
+            }),
+          ]),
+        h('span', { className: 'ockg-actions', key: 'actions' },
+          h('button', {
+            type: 'button', className: 'ockg-btn', 'data-kind': 'ghost', disabled: props.busy,
+            title: '更多 / 删除', onClick: (event) => { event.stopPropagation(); setMenu(!menu); setConfirmDelete(false) },
+          }, '⋯')),
+      ]),
+    ]),
     menu
-      ? h('div', { className: 'ockg-edit', key: 'menu', onClick: (event) => event.stopPropagation() }, confirmDelete
-        ? [
-          h('span', { key: 'q', className: 'ockg-hint' }, '删除「' + (entry.label || entry.id) + '」？'),
-          h('button', { key: 'yes', type: 'button', className: 'ockg-btn', 'data-kind': 'danger', disabled: props.busy, onClick: () => { setMenu(false); props.onRemove(entry.id) } }, '确认删除'),
-        ]
-        : [
-          h('button', { key: 'del', type: 'button', className: 'ockg-btn', 'data-kind': 'danger', disabled: props.busy, onClick: () => setConfirmDelete(true) }, '删除'),
-        ])
+      ? h('div', { className: 'ockg-edit', key: 'menu', onClick: (event) => event.stopPropagation() }, [
+        entry.masked ? h('span', { key: 'mask', className: 'ockg-mask' }, entry.masked) : null,
+        h('span', { key: 'sp', className: 'ockg-spacer' }),
+        confirmDelete
+          ? [
+            h('span', { key: 'q', className: 'ockg-hint' }, '删除「' + (entry.label || entry.id) + '」？'),
+            h('button', { key: 'yes', type: 'button', className: 'ockg-btn', 'data-kind': 'danger', disabled: props.busy, onClick: () => { setMenu(false); props.onRemove(entry.id) } }, '确认删除'),
+          ]
+          : h('button', { key: 'del', type: 'button', className: 'ockg-btn', 'data-kind': 'danger', disabled: props.busy, onClick: () => setConfirmDelete(true) }, '删除'),
+      ])
       : null,
   ])
 }
@@ -399,7 +513,9 @@ function AddKey(props) {
   const [reveal, setReveal] = React.useState(false)
   if (!open) {
     return h('div', { key: 'add' }, h('button', {
-      type: 'button', className: 'ockg-btn', disabled: props.busy, onClick: () => setOpen(true),
+      type: 'button', className: 'ockg-btn',
+      'data-kind': props.emphasize ? 'primary' : undefined,
+      disabled: props.busy, onClick: () => setOpen(true),
     }, '＋ 添加 Key'))
   }
   return h('div', { className: 'ockg-card' }, [
@@ -411,7 +527,7 @@ function AddKey(props) {
         onClick: () => { setOpen(false); setLabel(''); setSecret('') },
       }, '收起'),
     ]),
-    h('div', { className: 'ockg-edit', key: 'inputs', style: { borderTop: 'none', paddingTop: 0 } }, [
+    h('div', { className: 'ockg-edit', key: 'inputs', style: { borderTop: 'none', padding: '6px 0 0' } }, [
       h('input', {
         key: 'label', className: 'ockg-input', style: { flex: '1 1 120px' },
         placeholder: '名字（可选）', value: label, onChange: (event) => setLabel(event.target.value),
@@ -474,7 +590,7 @@ function OpenCodeGoKeysPage() {
   const keys = Array.isArray(data.keys) ? data.keys : []
   const busy = pending !== ''
   const ordered = orderedKeys(keys)
-  const monthPool = monthlyPool(keys)
+  const monthPool = monthlyPool(keys, now)
 
   if (snapshot.status === 'loading') {
     return h('div', { className: 'ockg-page' }, h('p', { className: 'ockg-hint' }, '加载中…'))
@@ -497,6 +613,19 @@ function OpenCodeGoKeysPage() {
     return value
   })
 
+  // Suggest switching when the active key is almost full and a better one exists.
+  const activeEntry = ordered.find((entry) => entry.active) || null
+  const bestEntry = ordered.length > 0 ? ordered[0] : null
+  const activeWorst = activeEntry !== null ? worstWindow(activeEntry) : null
+  const bestWorst = bestEntry !== null ? worstWindow(bestEntry) : null
+  const showSwitchSuggestion = activeEntry !== null
+    && bestEntry !== null
+    && activeEntry.id !== bestEntry.id
+    && activeWorst !== null
+    && bestWorst !== null
+    && activeWorst.percent >= 85
+    && bestWorst.percent <= activeWorst.percent - 20
+
   return h('div', { className: 'ockg-page' }, [
     h('div', { className: 'ockg-top', key: 'top' }, [
       h('h1', { className: 'ockg-title', key: 'title' }, 'OpenCode Go Keys'),
@@ -513,6 +642,22 @@ function OpenCodeGoKeysPage() {
       busy,
       notice: notice !== null && notice.text ? notice : null,
     }),
+    h(MonthlyPoolCard, {
+      key: 'month-pool',
+      pool: monthPool,
+      now,
+    }),
+    showSwitchSuggestion
+      ? h('div', { className: 'ockg-suggest', key: 'suggest' }, [
+        h('span', { className: 'ockg-suggest-text', key: 'txt' },
+          '当前 ', h('b', null, activeEntry.label || activeEntry.id),
+          activeWorst.percent >= 100 ? ' 已满' : ' 已用 ' + Math.round(activeWorst.percent) + '%'),
+        h('button', {
+          key: 'go', type: 'button', className: 'ockg-btn', 'data-kind': 'primary', disabled: busy,
+          onClick: () => { void useKey(bestEntry.id) },
+        }, '切到 ' + (bestEntry.label || bestEntry.id) + '（已用 ' + Math.round(bestWorst.percent) + '%）'),
+      ])
+      : null,
     keys.length === 0
       ? h('p', { key: 'empty', className: 'ockg-hint' }, '还没有 Key，在下面添加第一把。')
       : h('div', { className: 'ockg-rows', key: 'keys' }, ordered.map((entry) => h(KeyRow, {
@@ -531,21 +676,10 @@ function OpenCodeGoKeysPage() {
           return value
         }) },
       }))),
-    monthPool === null
-      ? null
-      : h('p', { className: 'ockg-pool', key: 'month-pool' }, [
-        h('span', { key: 'a' }, '月额度合计'),
-        h('span', { key: 'b' }, '剩 ', h('b', null, String(monthPool.remaining) + ' / ' + String(monthPool.capacity)), ' 点（已用 ' + String(monthPool.used) + '）'),
-        monthPool.earliest !== null
-          ? h('span', { key: 'c', className: 'ockg-hint' }, '· 最近回血 ' + fmtStamp(new Date(monthPool.earliest.at).toISOString()) + '（' + monthPool.earliest.label + '）')
-          : null,
-        monthPool.missing > 0
-          ? h('span', { key: 'd', className: 'ockg-hint' }, '· ' + String(monthPool.missing) + ' 把暂无月用量')
-          : null,
-      ]),
     h(AddKey, {
       key: 'add',
       busy,
+      emphasize: monthPool !== null && monthPool.tone === 'danger',
       onAdd: (label, secret) => { void run('add', async () => {
         const value = await call('add', { label, key: secret })
         setNotice({ tone: 'ok', text: '已添加并刷新用量' })
@@ -559,7 +693,7 @@ function OpenCodeGoKeysPage() {
       h('span', { key: 's2', className: 'ockg-sep' }, '·'),
       h('a', { key: 'console', href: 'https://opencode.ai/console', target: '_blank', rel: 'noreferrer' }, 'OpenCode 控制台'),
     ]),
-    h('p', { className: 'ockg-hint', key: 'foot' }, '按「最满的那个限额」（5h / 周 / 月里已用百分比最高的）从少到多排序，大号字就是它；条形里的白线是时间进度，数字下面的「已过 x% · 偏快/正常/偏慢」是窗口时间过了多少；旁边的小号「月」是月额度（没显示就说明最满的本来就是月）。点任意一行切到该 Key（同时同步 Claude Code / Codex / Pi 的 Key，新会话生效）；点名字可原地改名。'),
+    h('p', { className: 'ockg-hint', key: 'foot' }, '所有进度条均从左向右推进：上粗彩条为已用额度，下细灰条为已过时间（上条超过下条即消耗偏快）。列表按最满限额从低到高排序，点任意一行切到该 Key（同时同步 Claude Code / Codex / Pi，新会话生效）；点名字可改名，点 ⋯ 可看掩码或删除。'),
   ])
 }
 
