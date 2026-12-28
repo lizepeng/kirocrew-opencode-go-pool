@@ -69,8 +69,9 @@ list. It sums monthly quota used and monthly time elapsed across all keys
 (`ratio = sum(monthly_used) / sum(monthly_elapsed)`) to estimate how many days
 the pool will last at the current pace versus when the next key's monthly window
 resets, giving a direct verdict (`不用加 Key` / `暂不用加（略紧）` / `建议加 X 把 Key`),
-remaining capacity in keys (`月池剩 2.1 / 6 把`), and two parallel left-to-right
-bars (top = pool monthly quota used, bottom = pool monthly time elapsed).
+remaining capacity in keys (`月池剩 2.1 / 6 把`), and a single layered
+left-to-right progress bar comparing pool monthly quota used against elapsed
+time.
 
 **Which key can I still use?** A key is only as usable as its *fullest* window
 (`5h`, `周`, or `月`). The list is sorted **ascending by fullest-window usage**,
@@ -78,12 +79,14 @@ so the key with the most headroom is always at the top and exhausted keys dim at
 the bottom. When the active key is nearly full (`≥ 85%`) and a much freer key is
 available, a one-click switch banner appears above the list.
 
-**Quota progress vs. time progress (unambiguous left-to-right):** Every meter —
-both in the Monthly Pool card and on each key row — uses **two parallel
-left-to-right bars**: the thicker coloured top bar is quota used (`0 → 100%`)
-and the thinner neutral bottom bar is elapsed time (`0 → 100%`). When the top
-bar extends past the bottom bar, usage is outpacing time. Full three-window
-breakdowns and reset timestamps remain in each row's tooltip.
+**Quota progress vs. time progress (single layered left-to-right bar):** Every
+meter — both in the Monthly Pool card and on each key row — draws the coloured
+used share and the translucent elapsed-time share in **one left-to-right bar**
+with the shorter layer painted on top (the same visual logic as `NestedRings`).
+Whichever layer peeks out on the right immediately tells the pace: pale grey
+exposed on the right means time is ahead (headroom), while colour exposed on the
+right means usage is outpacing time. Full three-window breakdowns and reset
+timestamps remain in each row's tooltip.
 
 - **Harness card** — one line per harness: `Claude Code <key>`, `Codex <key>`,
   `Pi <key>`. Each names the key that harness really holds (no secret shown). A
@@ -92,7 +95,7 @@ breakdowns and reset timestamps remain in each row's tooltip.
 - **Key rows** — clean non-wrapping rows on both desktop and mobile: on the left,
   key name + `使用中` badge and a concise reset line (e.g. `周已满 · 2h 后重置 · 月已用 50%`
   or `月 · 明天 10:50 重置`); on the right, the headline usage (`已用 8%` / `已满`),
-  the dual left-to-right quota/time bars, and `⋯` (which reveals the masked key
+  the single layered quota/time bar, and `⋯` (which reveals the masked key
   preview and one-step delete confirmation).
 - **Click anywhere on a row** to switch to that key; the app selection and the
   credential of every harness (Claude Code, Codex, Pi) change together — the next

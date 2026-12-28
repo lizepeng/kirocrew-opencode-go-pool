@@ -9,10 +9,10 @@
  * Two questions drive the layout:
  *   1. Should I add another key?  — answered by the top Monthly Pool card,
  *      which compares total monthly quota used against total monthly time
- *      elapsed across all keys using two parallel left-to-right bars.
+ *      elapsed across all keys in a single layered left-to-right bar.
  *   2. Which key should I use now? — answered by the key list sorted from most
- *      headroom to full, where each row pairs its fullest window's used bar
- *      with a parallel elapsed-time bar (both left-to-right) and reset timing.
+ *      headroom to full, where each row renders its fullest window's used
+ *      share and elapsed time in the same single layered bar (shorter on top).
  */
 import * as React from 'react'
 import {
@@ -64,18 +64,16 @@ const CSS = `
 .ockg-pool-cap b{color:var(--dsw-alias-label-primary,inherit);font-weight:600}
 .ockg-pool-sub{margin:6px 0 0;font-size:11.5px;line-height:16px;color:var(--dsw-alias-label-secondary,#a2a4ad)}
 
-/* Dual parallel L->R progress bars (top = quota used, bottom = time elapsed) */
-.ockg-bars{display:flex;flex-direction:column;gap:3px;width:100%}
-.ockg-bars[data-size="lg"]{gap:4px;margin-top:8px}
-.ockg-track{position:relative;display:block;width:100%;height:4px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-secondary,#a2a4ad) 18%,transparent);overflow:hidden}
-.ockg-bars[data-size="lg"] .ockg-track{height:5px}
-.ockg-track[data-role="time"]{height:2.5px}
-.ockg-bars[data-size="lg"] .ockg-track[data-role="time"]{height:3px}
-.ockg-track>i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;transition:width .25s ease;background:var(--dsw-alias-state-success-primary,#3fb950)}
-.ockg-track[data-tone="warn"]>i{background:var(--dsw-alias-state-warn-primary,#d29922)}
-.ockg-track[data-tone="danger"]>i{background:var(--dsw-alias-state-error-primary,#f85149)}
-.ockg-track[data-tone="idle"]>i{background:var(--dsw-alias-state-idle-primary,#70727a)}
-.ockg-track[data-role="time"]>i{background:color-mix(in srgb,var(--dsw-alias-label-primary,#e9eaee) 55%,transparent)}
+/* Single layered L->R progress bar (shorter painted on top, matching NestedRings) */
+.ockg-bar{position:relative;display:block;width:100%;height:6px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-secondary,#a2a4ad) 16%,transparent);overflow:hidden}
+.ockg-bar[data-size="lg"]{height:7px;margin-top:8px}
+.ockg-bar-layer{position:absolute;left:0;top:0;bottom:0;border-radius:999px;transition:width .25s ease}
+.ockg-bar-layer[data-role="used"]{background:var(--dsw-alias-state-success-primary,#3fb950)}
+.ockg-bar-layer[data-role="used"][data-tone="warn"]{background:var(--dsw-alias-state-warn-primary,#d29922)}
+.ockg-bar-layer[data-role="used"][data-tone="danger"]{background:var(--dsw-alias-state-error-primary,#f85149)}
+.ockg-bar-layer[data-role="used"][data-tone="idle"]{background:var(--dsw-alias-state-idle-primary,#70727a)}
+.ockg-bar-layer[data-role="time"]{background:color-mix(in srgb,var(--dsw-alias-label-primary,#e9eaee) 28%,transparent)}
+.ockg-bar-layer[data-role="time"][data-over="1"]{background:color-mix(in srgb,var(--dsw-alias-label-primary,#e9eaee) 42%,transparent)}
 
 /* Quick switch recommendation bar */
 .ockg-suggest{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#5b8cff) 35%,var(--dsw-alias-border-l1,#34353c));border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-brand-primary,#5b8cff) 8%,var(--dsw-alias-bg-layer-1,#202127));font-size:12px;line-height:16px}
@@ -278,16 +276,34 @@ function monthlyPool(keys, nowMs) {
   }
 }
 
-// ── shared dual-bar renderer (both L->R: top = quota used, bottom = time) ──
-function DualBars(props) {
-  return h('div', { className: 'ockg-bars', 'data-size': props.size || 'sm', title: props.title || '' }, [
-    h('span', { className: 'ockg-track', key: 'used', 'data-tone': props.tone || 'ok' },
-      h('i', { style: { width: clamp(props.used, 0, 100) + '%' } })),
-    props.elapsed === null || props.elapsed === undefined
-      ? null
-      : h('span', { className: 'ockg-track', key: 'time', 'data-role': 'time' },
-        h('i', { style: { width: clamp(props.elapsed, 0, 100) + '%' } })),
-  ])
+// ── single layered L->R bar (shorter painted on top, matching NestedRings) ──
+function PaceBar(props) {
+  const used = clamp(props.used, 0, 100)
+  const hasTime = props.elapsed !== null && props.elapsed !== undefined
+  const elapsed = hasTime ? clamp(props.elapsed, 0, 100) : null
+  const usedAhead = elapsed !== null && used > elapsed
+  const usedLayer = h('i', {
+    key: 'used',
+    className: 'ockg-bar-layer',
+    'data-role': 'used',
+    'data-tone': props.tone || 'ok',
+    style: { width: used + '%' },
+  })
+  const timeLayer = elapsed === null
+    ? null
+    : h('i', {
+      key: 'time',
+      className: 'ockg-bar-layer',
+      'data-role': 'time',
+      'data-over': usedAhead ? '1' : '0',
+      style: { width: elapsed + '%' },
+    })
+  const layers = usedAhead ? [usedLayer, timeLayer] : [timeLayer, usedLayer]
+  return h('div', {
+    className: 'ockg-bar',
+    'data-size': props.size || 'sm',
+    title: props.title || '',
+  }, layers)
 }
 
 // ── what each harness is spending right now ─────────────────────────────────
@@ -357,7 +373,7 @@ function MonthlyPoolCard(props) {
         ' / ' + String(pool.count) + ' 把',
       ]),
     ]),
-    h(DualBars, {
+    h(PaceBar, {
       key: 'bars',
       size: 'lg',
       used: pool.usedPct,
@@ -476,7 +492,7 @@ function KeyRow(props) {
           : [
             h('span', { className: 'ockg-meter-val', key: 'val', 'data-tone': tone },
               dead ? '已满' : '已用 ' + Math.round(worst.percent) + '%'),
-            h(DualBars, {
+            h(PaceBar, {
               key: 'bars',
               used: worst.percent,
               elapsed: worstElapsed,
@@ -693,7 +709,7 @@ function OpenCodeGoKeysPage() {
       h('span', { key: 's2', className: 'ockg-sep' }, '·'),
       h('a', { key: 'console', href: 'https://opencode.ai/console', target: '_blank', rel: 'noreferrer' }, 'OpenCode 控制台'),
     ]),
-    h('p', { className: 'ockg-hint', key: 'foot' }, '所有进度条均从左向右推进：上粗彩条为已用额度，下细灰条为已过时间（上条超过下条即消耗偏快）。列表按最满限额从低到高排序，点任意一行切到该 Key（同时同步 Claude Code / Codex / Pi，新会话生效）；点名字可改名，点 ⋯ 可看掩码或删除。'),
+    h('p', { className: 'ockg-hint', key: 'foot' }, '进度条从左向右推进：彩色为已用额度、淡灰为已过时间，短的一层叠在上面（右边露灰 = 充裕，露红/黄 = 消耗偏快）。列表按最满限额从低到高排序，点任意一行切到该 Key（同时同步 Claude Code / Codex / Pi，新会话生效）；点名字可改名，点 ⋯ 可看掩码或删除。'),
   ])
 }
 
