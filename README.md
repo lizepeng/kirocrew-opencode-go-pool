@@ -166,3 +166,13 @@ node --check ui/index.mjs && node --check ui/shared.mjs
 ## Related Project
 
 - **[dsh-opencode-go-pool](https://github.com/lizepeng/dsh-opencode-go-pool)** — The DeepSeek Harness (DSH) Web GUI plugin with the same Monthly Pool + single layered PaceBar design, plus a draggable 3-nested-ring floating widget and DeepSeek account balance card.
+
+---
+
+## Disclaimer / 免责与合规说明
+
+- This is an independent community app and is not affiliated with OpenCode or Kiro.
+- It only reads official quota endpoints and updates local harness configuration files on manual selection—no proxying, automatic rotation, credential sharing, or limit-bypass mechanism is included.
+- Intended solely for managing legitimately held API keys across your own workspaces, teams, or projects. Users are solely responsible for complying with the [OpenCode Terms of Use](https://opencode.ai/legal/terms-of-service) and applicable provider agreements (including policies prohibiting the use of multiple accounts to circumvent usage limits).
+
+*本项目为独立社区开源应用，与 OpenCode、Kiro 无官方关联，仅提供本地配额查看与手动切换本机工具配置功能（不含代理、自动轮询或绕限机制）。仅用于管理合法持有的多工作区 / 多项目 API Key，请自行遵守 [OpenCode 服务条款](https://opencode.ai/legal/terms-of-service) 及各服务商协议。*
